@@ -61,7 +61,18 @@ An AI firmware pair, [`esp32_baby_unit_ai`](firmware/esp32_baby_unit_ai/) and [`
 - **Bluetooth range:** the baby unit polls its link RSSI and, after 8+ seconds at the range limit, sends `WANDER` — a warning *before* the link drops. The AI receiver prints wander log lines that the gateway turns into dashboard events.
 - **Plus:** sensor fusion with alert priorities, background activity recognition (sleeping vs up and playing), and the supplied v5 fault-recovery behavior throughout.
 
-Models train offline in pure-stdlib Python ([`server/ai`](server/ai/)) and export to the firmware as a C header. See [docs/AI.md](docs/AI.md) for the pipeline, retraining, and verification, including a host-compiled cross-check that proves the firmware math matches the Python reference.
+Models train offline in pure-stdlib Python ([`server/ai`](server/ai/)) and export to the firmware as a C header. See [docs/AI.md](docs/AI.md) for the pipeline, retraining, and verification, including a host-compiled cross-check that proves the firmware math matches the Python reference. Metrics live in [docs/EVALUATION.md](docs/EVALUATION.md).
+
+## MCP server (AI-agent access)
+
+An optional [Model Context Protocol](https://modelcontextprotocol.io) server exposes the monitor to AI agents:
+
+```bash
+python -m pip install -r server/requirements-mcp.txt
+python -m server.mcp_server --db server/data/auraguard-uno-room-v1-live.sqlite3
+```
+
+Read-only tools: `get_baby_status`, `list_events`, `get_history`, `export_events_csv`, `get_ai_insights`, `search_auraguard_docs` (BM25 with variable-size section chunking over the project docs). One permission-gated control tool, `acknowledge_alerts`, is enabled only with `AURAGUARD_MCP_PERMISSIONS=full` and only on control-capable protocols. Register it in any MCP client with `python -m server.mcp_server` as the stdio command.
 
 | Dashboard item | Source and meaning |
 | --- | --- |
