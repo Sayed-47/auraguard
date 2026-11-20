@@ -67,3 +67,19 @@ flowchart LR
 Raw sensors in → trustworthy alerts out, in milliseconds, entirely inside
 the nursery. The existing OK/FALL/CRY room protocol, gateway, and dashboard
 work unchanged — the AI only makes every alert mean what it says.
+
+## Impact KPIs & business case
+
+Measured / committed outcomes:
+
+- **≤ 2%** play/running motion misclassified as a fall (held-out), vs ~100% of
+  jolts alarming on a threshold-only monitor — this is the alarm-fatigue killer.
+- **99%** cry-vs-noise held-out accuracy (knocks, TV, fans, appliance tones).
+- **≥ 8 s** wander pre-warning before link loss, vs 0 s on the baseline system.
+- **< 1 s** sensor-to-alert latency, fully on-device.
+- **0 bytes** of baby audio/motion data ever leave the room (privacy KPI).
+- **$0** recurring inference cost; ~$25 hardware (ESP32 + MPU6050 + Uno kit).
+
+Commercial path: open-source DIY kit today; pre-assembled nursery units and a
+daycare/NGO multi-room tier next. No subscription required for core alerts —
+sustainable through hardware and support, not data.

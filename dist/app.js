@@ -36,7 +36,7 @@ const setText = (id, value) => {const element = $(id); if (element && element.te
 function readStore(key) {try {return JSON.parse(localStorage.getItem(key));} catch {return null;}}
 function savePreferences() {try {localStorage.setItem('auraguard.preferences', JSON.stringify(preferences));} catch {}}
 const saved = readStore('auraguard.preferences');
-const preferences = {room: typeof saved?.room === 'string' ? saved.room.slice(0, 40) : 'Baby’s room', theme: saved?.theme === 'dark' ? 'dark' : 'light', hour12: saved?.hour12 !== false};
+const preferences = {room: typeof saved?.room === 'string' ? saved.room.slice(0, 40) : 'Baby’s room', theme: saved?.theme === 'dark' ? 'dark' : 'light', hour12: saved?.hour12 !== false, lang: saved?.lang === 'bn' ? 'bn' : 'en'};
 const validViews = ['home', 'telemetry', 'history', 'settings'];
 const state = {
   view: validViews.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home',
@@ -61,17 +61,17 @@ function brand() {
   return `<span class="brand-mark"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" opacity=".3"/><g transform="translate(4.8 4.8) scale(0.6)" stroke-width="3.33"><path d="M10 16c.5.3 1.2.5 2 .5s1.5-.2 2-.5"/><path d="M15 12h.01"/><path d="M19.38 6.813A9 9 0 0 1 20.8 10.2a2 2 0 0 1 0 3.6 9 9 0 0 1-17.6 0 2 2 0 0 1 0-3.6A9 9 0 0 1 12 3c2 0 3.5 1.1 3.5 2.5s-.9 2.5-2 2.5c-.8 0-1.5-.4-1.5-1"/><path d="M9 12h.01"/></g></svg></span><span class="brand-name">auraguard<span>.</span></span>`;
 }
 function navLinks() {
-  return [['home','home','Overview'], ['telemetry','signal','Live feed'], ['history','history','History'], ['settings','settings','Settings']].map(([view, symbol, label]) => `<a class="nav-link ${state.view === view ? 'active' : ''}" href="#${view}" data-view="${view}" ${state.view === view ? 'aria-current="page"' : ''}>${icon(symbol, 18)}<span>${label}</span></a>`).join('');
+  return [['home','home'], ['telemetry','signal'], ['history','history'], ['settings','settings']].map(([view, symbol]) => `<a class="nav-link ${state.view === view ? 'active' : ''}" href="#${view}" data-view="${view}" ${state.view === view ? 'aria-current="page"' : ''}>${icon(symbol, 18)}<span>${AG_I18N[preferences.lang].nav[view]}</span></a>`).join('');
 }
 function renderShell() {
-  $('app').innerHTML = `<div class="shell"><header class="site-header"><div class="header-inner"><a class="brand" href="#home" data-view="home" aria-label="AuraGuard home">${brand()}</a><nav class="desktop-nav" aria-label="Main navigation">${navLinks()}</nav><div class="top-actions"><span class="header-pill" id="header-source"><span class="dot"></span><span id="header-label">Waiting</span></span><button class="icon-button" data-action="theme" aria-label="Toggle night view" title="Toggle night view">${icon('moon', 19)}</button></div></div></header><main class="content" id="main" tabindex="-1"><div id="view"></div><footer class="footer"><span>AuraGuard <span class="footer-dot">·</span> Baby monitoring</span><span id="footer-status">Waiting for a local connection</span></footer></main></div><nav class="mobile-nav" aria-label="Mobile navigation">${navLinks()}</nav>`;
+  $('app').innerHTML = `<div class="shell"><header class="site-header"><div class="header-inner"><a class="brand" href="#home" data-view="home" aria-label="AuraGuard home">${brand()}</a><nav class="desktop-nav" aria-label="Main navigation">${navLinks()}</nav><div class="top-actions"><span class="header-pill" id="header-source"><span class="dot"></span><span id="header-label">Waiting</span></span><button class="icon-button" data-action="theme" aria-label="Toggle night view" title="Toggle night view">${icon('moon', 19)}</button><button class="icon-button" data-action="lang" aria-label="Switch language" title="Switch language" id="lang-toggle" style="width:auto;padding:0 10px;font-size:13px;font-weight:600">${AG_I18N[preferences.lang].actions.lang}</button></div></div></header><main class="content" id="main" tabindex="-1"><div id="view"></div><footer class="footer"><span>AuraGuard <span class="footer-dot">·</span> Baby monitoring</span><span id="footer-status">Waiting for a local connection</span></footer></main></div><nav class="mobile-nav" aria-label="Mobile navigation">${navLinks()}</nav>`;
   renderView();
 }
 function heading(title, label, action = '') {
   return `<div class="page-heading"><div><div class="eyebrow">${esc(label)}</div><h1>${title}</h1></div><div class="heading-actions">${action || `<span class="date-label">${icon('calendar', 16)}${new Date().toLocaleDateString([], {day:'numeric', month:'long'})}</span><button class="btn" data-action="setup" aria-label="Connection">${icon('link', 16)}<span>Connection</span></button>`}</div></div>`;
 }
 function hero() {
-  return `<section class="monitor-hero alert-waiting" id="hero-card" aria-labelledby="hero-title"><div class="hero-top"><span class="hero-status"><span class="dot"></span><span id="hero-status">Ready to connect</span></span><span class="hero-update" id="hero-stamp">Live monitor</span></div><div class="hero-content"><div class="hero-copy"><h2 id="hero-title" role="status" aria-live="polite">Waiting for receiver.</h2><p id="hero-detail">Connect the room receiver to begin monitoring.</p></div><div class="status-symbol" id="hero-symbol" aria-hidden="true">${icon('link', 42)}</div></div><div class="hero-bottom"><span class="hero-note" id="hero-annotation">No device connected</span><button class="btn btn-dark" id="hero-connect" data-action="setup">${icon('link', 15)}Connect receiver</button><button class="btn btn-dark hidden" id="hero-history" data-view="history">View activity ${icon('arrow', 15)}</button></div></section>`;
+  return `<section class="monitor-hero alert-waiting" id="hero-card" aria-labelledby="hero-title"><div class="hero-top"><span class="hero-status"><span class="dot"></span><span id="hero-status">Ready to connect</span></span><span class="hero-update" id="hero-stamp">Live monitor</span></div><div class="hero-content"><div class="hero-copy"><h2 id="hero-title" role="status" aria-live="polite">Waiting for receiver.</h2><p id="hero-detail">Connect the room receiver to begin monitoring.</p></div><div class="status-symbol" id="hero-symbol" aria-hidden="true">${icon('link', 42)}</div></div><div class="hero-bottom"><span class="hero-note" id="hero-annotation">No device connected</span><button class="btn btn-dark" id="hero-connect" data-action="setup">${icon('link', 15)}${AG_I18N[preferences.lang].actions.connect}</button><button class="btn btn-dark hidden" id="hero-history" data-view="history">${AG_I18N[preferences.lang].actions.activity} ${icon('arrow', 15)}</button></div></section>`;
 }
 function devices() {
   return `<section class="card devices-card"><div class="card-head"><h2>Devices</h2><button class="icon-button" data-view="settings" aria-label="Connection settings">${icon('settings', 17)}</button></div><div class="device-row"><span class="device-icon">${icon('cpu', 24)}</span><div class="device-info"><strong>Baby unit</strong><small>ESP32 · Motion & sound</small></div><span id="baby-pill">${pill('Waiting')}</span></div><div class="device-bridge"><span></span>${icon('bluetooth', 13)}Bluetooth</div><div class="device-row"><span class="device-icon receiver">${icon('base', 24)}</span><div class="device-info"><strong>Room receiver</strong><small>Arduino Uno · USB</small></div><span id="receiver-pill">${pill('Waiting')}</span></div><div class="device-meta"><span>Gateway</span><span id="gateway-label">Not connected</span></div></section>`;
@@ -102,23 +102,11 @@ function navigate(view) {
   renderView(); window.scrollTo({top:0,behavior:'instant'}); $('main').focus({preventScroll:true});
 }
 
-const heroCopy = {
-  waiting: ['Ready to connect','Waiting for receiver.','Connect the room receiver to begin monitoring.','link'],
-  disconnected: ['Gateway disconnected','Connection interrupted.','Reconnecting to your local gateway.','off'],
-  stale: ['Receiver unavailable','Waiting for an update.','Check the receiver’s USB connection.','off'],
-  pairing: ['Receiver online','Waiting for baby unit.','The room receiver is ready for a Bluetooth connection.','bluetooth'],
-  delayed: ['Signal delayed','Waiting for a signal.','The receiver is online. Baby-unit data is delayed.','bluetooth'],
-  offline: ['Baby unit disconnected','Connection lost.','Check the baby unit and Bluetooth link.','off'],
-  paused: ['Monitoring disarmed','Monitoring is paused.','Use ARM on the receiver to resume alarms.','pause'],
-  fall: ['Fall alert','Possible fall reported.','Check the baby unit. Use ACK on the receiver to clear the alert.','warning'],
-  cry: ['Sound alert','Sustained sound reported.','The receiver’s sound alert is active.','sound'],
-  muted: ['Receiver acknowledged','Alarm sound is muted.','The receiver’s temporary mute is active.','mute'],
-  normal: ['Monitoring active','Connected and monitoring.','No active alerts reported by the receiver.','shield'],
-  observing: ['Receiving live data','Receiver is online.','Waiting for the full receiver state.','signal']
-};
+const heroIcons = {waiting: 'link', disconnected: 'off', stale: 'off', pairing: 'bluetooth', delayed: 'bluetooth', offline: 'off', paused: 'pause', fall: 'warning', cry: 'sound', muted: 'mute', normal: 'shield', observing: 'signal'};
+const heroCopy = status => [...AG_I18N[preferences.lang].hero[status], heroIcons[status]];
 function paintHero(v) {
   if (!$('hero-card')) return;
-  const copy = heroCopy[v.status], tone = v.status === 'normal' ? 'normal' : v.status === 'fall' ? 'fall' : ['cry','muted','delayed'].includes(v.status) ? 'cry' : 'waiting';
+  const copy = heroCopy(v.status), tone = v.status === 'normal' ? 'normal' : v.status === 'fall' ? 'fall' : ['cry','muted','delayed'].includes(v.status) ? 'cry' : 'waiting';
   $('hero-card').className = `monitor-hero alert-${tone}`;
   setText('hero-status',copy[0]); setText('hero-title',copy[1]); setText('hero-detail',copy[2]); setText('hero-stamp',v.fresh ? 'Live receiver' : 'Live monitor');
   const symbol = $('hero-symbol'); if (symbol.dataset.symbol !== copy[3]) {symbol.dataset.symbol = copy[3]; symbol.innerHTML = icon(copy[3],42);}
@@ -175,6 +163,13 @@ function beep() {
   } catch {toast('Alert audio is unavailable in this browser.');}
 }
 function switchTheme() {preferences.theme = preferences.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = preferences.theme; savePreferences(); $('theme-switch')?.setAttribute('aria-checked',preferences.theme === 'dark');}
+function switchLang() {
+  preferences.lang = preferences.lang === 'bn' ? 'en' : 'bn';
+  document.documentElement.lang = preferences.lang;
+  savePreferences();
+  const toggle = $('lang-toggle'); if (toggle) toggle.textContent = AG_I18N[preferences.lang].actions.lang;
+  renderView();
+}
 function setupDialog() {
   const element = $('dialog');
   element.innerHTML = `<div class="dialog-head"><div><div class="eyebrow">LOCAL CONNECTION</div><h2 id="dialog-title">Connect your receiver</h2></div><button class="icon-button" data-action="close-dialog" aria-label="Close dialog">${icon('close',18)}</button></div><div class="dialog-body"><ol class="setup-steps"><li><strong>Connect the Arduino Uno by USB.</strong><p>Close Arduino Serial Monitor before starting the gateway.</p></li><li><strong>Start the gateway.</strong><p>Run these commands in the downloaded project folder. Replace COM4 with your Uno’s port.</p><pre class="code-block">python -m pip install -r server/requirements.txt\npython server/app.py --list-ports\npython server/app.py --port COM4 --baud 9600</pre></li><li><strong>Open the local dashboard.</strong><p><a href="http://127.0.0.1:8000" target="_blank" rel="noopener">http://127.0.0.1:8000 ${icon('arrow',12)}</a></p></li></ol><p class="small-note">The supplied firmware works unchanged. Use the local dashboard on the receiver’s computer for live data.</p><div class="dialog-actions"><a class="btn" href="./downloads/auraguard-project.zip" download>${icon('download',14)}Download project</a><button class="btn btn-primary" data-action="close-dialog">Done</button></div></div>`;
@@ -219,7 +214,7 @@ document.addEventListener('click',event => {
   const nav = event.target.closest('[data-view]'); if (nav) {event.preventDefault(); navigate(nav.dataset.view); return;}
   const filter = event.target.closest('[data-filter]'); if (filter) {state.filter = filter.dataset.filter; document.querySelectorAll('[data-filter]').forEach(button => {const active = button.dataset.filter === state.filter; button.classList.toggle('active',active); button.setAttribute('aria-pressed',active);}); paintHistory(); return;}
   const action = event.target.closest('[data-action]'); if (!action || action.disabled) return;
-  switch (action.dataset.action) {case 'setup': setupDialog(); break; case 'close-dialog': $('dialog').close(); break; case 'theme': switchTheme(); break; case 'sound': state.browserSound = !state.browserSound; action.setAttribute('aria-checked',state.browserSound); if (state.browserSound) beep(); break; case 'export': exportEvents(); break; case 'reconnect': connectGateway(); break;}
+  switch (action.dataset.action) {case 'setup': setupDialog(); break; case 'close-dialog': $('dialog').close(); break; case 'theme': switchTheme(); break; case 'lang': switchLang(); break; case 'sound': state.browserSound = !state.browserSound; action.setAttribute('aria-checked',state.browserSound); if (state.browserSound) beep(); break; case 'export': exportEvents(); break; case 'reconnect': connectGateway(); break;}
 });
 document.addEventListener('input',event => {if (event.target.id === 'event-search') {state.search = event.target.value; paintHistory();}});
 document.addEventListener('submit',event => {if (event.target.id !== 'preferences-form') return; event.preventDefault(); preferences.room = $('room-name').value.trim() || 'Baby’s room'; preferences.hour12 = $('time-format').value === 'true'; savePreferences(); state.eventsFingerprint = ''; paint(); toast('Preferences saved.');});

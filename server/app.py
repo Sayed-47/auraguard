@@ -46,6 +46,7 @@ PROJECT_FILES = (
     "dist/index.html",
     "dist/style.css",
     "dist/app.js",
+    "dist/i18n.js",
     "dist/receiver-profile.js",
     "dist/favicon.svg",
     "dist/assets/manrope-latin.woff2",
