@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>AuraGuard UI wireframe — Figma dashboard adapted</title>
+<style>
+  *{box-sizing:border-box;margin:0}
+  body{font-family:'Segoe UI',sans-serif;background:#d9d9de;color:#333;display:flex;min-height:100vh}
+  .sidebar{width:215px;min-height:100vh;background:linear-gradient(160deg,#3a3a3f,#6b6b72);color:#fff;padding:26px 18px;display:flex;flex-direction:column}
+  .brand{font-size:21px;font-weight:800;margin-bottom:48px}
+  .nav-item{padding:12px 14px;border-radius:10px;margin-bottom:8px;font-size:13px;display:flex;gap:10px;align-items:center;opacity:.85}
+  .nav-item.active{background:#ececf0;color:#333;font-weight:700;opacity:1}
+  .nav-item .ico{width:16px;height:16px;border:2px solid currentColor;border-radius:4px;flex-shrink:0}
+  .support{margin-top:auto;border:1px dashed #ffffff88;border-radius:12px;padding:14px;font-size:11px}
+  .support b{display:block;font-size:13px;margin-bottom:8px}
+  .main{flex:1;background:#ececf0;border-radius:30px 0 0 0;padding:30px 34px;overflow:auto}
+  .header{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:26px}
+  .header small{color:#888;display:block;margin-bottom:6px}
+  .header h1{font-size:26px;font-weight:800}
+  .profile{display:flex;gap:10px;align-items:center;font-size:12px;color:#666}
+  .avatar{width:38px;height:38px;border-radius:50%;background:#9a9aa2}
+  .kpis{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:18px;margin-bottom:22px}
+  .kpi{background:#fff;border-radius:14px;padding:18px;min-height:130px;position:relative}
+  .kpi h3{font-size:13px;font-weight:700;color:#555;margin-bottom:10px}
+  .kpi .num{font-size:34px;font-weight:800}
+  .wave{position:absolute;left:18px;right:18px;bottom:12px;height:34px;border-bottom:3px solid #bbb;border-radius:50%}
+  .donut{width:74px;height:74px;border-radius:50%;border:12px solid #bbb;position:absolute;top:16px;left:18px;display:grid;place-items:center;font-weight:800;font-size:13px;background:#fff}
+  .legend{position:absolute;top:20px;right:18px;font-size:10px;line-height:2}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+  .panel{background:#fff;border-radius:14px;padding:22px;min-height:380px;position:relative}
+  .panel h3{font-size:15px;margin-bottom:14px}
+  .hero-block{height:250px;border:2px dashed #c5c5cc;border-radius:12px;display:grid;place-items:center;color:#999;font-size:13px;text-align:center}
+  .popup{position:absolute;right:26px;top:70px;background:#fff;border:1px solid #ddd;border-radius:10px;padding:12px 16px;font-size:11px;box-shadow:0 4px 20px #0001}
+  .popup b{display:block;font-size:12px;margin-bottom:4px}
+  .tag{position:absolute;left:26px;top:24px;background:#ddd;border-radius:20px;padding:5px 12px;font-size:10px;font-weight:700}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+  .search{border:1px solid #ccc;border-radius:8px;padding:9px 13px;font-size:12px;width:280px;color:#999;background:#fff}
+  .actions{font-size:12px;font-weight:700;display:flex;gap:20px}
+  table{width:100%;border-collapse:separate;border-spacing:0 8px;font-size:12px}
+  thead th{background:#555;color:#fff;text-align:left;padding:12px 16px;font-size:12px}
+  thead th:first-child{border-radius:10px 0 0 10px}
+  thead th:last-child{border-radius:0 10px 10px 0}
+  tbody td{background:#fff;padding:13px 16px;border-top:1px solid #eee;border-bottom:1px solid #eee}
+  tbody td:first-child{border-left:1px solid #eee;border-radius:8px 0 0 8px}
+  tbody td:last-child{border-right:1px solid #eee;border-radius:0 8px 8px 0}
+  .sev{border-radius:6px;padding:5px 14px;font-weight:700;font-size:11px;color:#fff;background:#aaa}
+  .note{font-size:11px;color:#888;margin-top:26px;line-height:1.8;border-top:1px solid #ccc;padding-top:14px}
+</style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">auraguard<span style="color:#ff8080">.</span></div>
+    <div class="nav-item active"><span class="ico"></span>Overview</div>
+    <div class="nav-item"><span class="ico"></span>Live feed</div>
+    <div class="nav-item"><span class="ico"></span>Alerts</div>
+    <div class="nav-item"><span class="ico"></span>Settings</div>
+    <div class="support"><b>Room receiver</b>Status: connected<br>Last signal: 2s ago<br><br><b style="background:#e6a13c;color:#fff;padding:7px 12px;border-radius:8px;display:inline-block">Connect / Setup</b></div>
+  </aside>
+  <main class="main">
+    <div class="header">
+      <div><small>Baby's room · Live monitor</small><h1>Your Dashboard today</h1></div>
+      <div class="profile"><span class="avatar"></span><span>Gateway online<br>Nov 25 · 🌙 · বাংলা</span></div>
+    </div>
+    <section class="kpis">
+      <div class="kpi"><h3>Monitoring</h3><div class="num">Armed</div><div class="wave"></div></div>
+      <div class="kpi"><h3>Baby link</h3><div class="num">2s</div><div class="wave" style="border-color:#9c9"></div></div>
+      <div class="kpi"><h3>Alert condition</h3><div class="donut">06</div><div class="legend"><i style="background:#d11400"></i>Fall 2<br><i style="background:#f2994a"></i>Cry 3<br><i style="background:#2f9e63"></i>Wander 1</div></div>
+      <div class="kpi"><h3>Events</h3><div class="donut" style="border-color:#999">06</div><div class="legend"><i style="background:#d11400"></i>Critical 2<br><i style="background:#f2994a"></i>Warning 3<br><i style="background:#2f9e63"></i>Info 1</div></div>
+    </section>
+    <section class="panel">
+      <span class="tag">MONITORING ACTIVE</span>
+      <div class="hero-block">STATUS HERO (gradient by state)<br>fall = red→navy · cry = amber · normal = green · waiting = navy</div>
+      <div class="popup"><b>Baby unit — All Well</b>ESP32 · motion + sound<br>Room receiver · Arduino Uno</div>
+    </section>
+    <section class="panel" style="margin-top:22px">
+      <div class="toolbar"><div class="search">⌕ Search events</div><div class="actions"><span>SORT: newest</span><span>Filter</span><span>Export CSV</span></div></div>
+      <table>
+        <thead><tr><th>Alert</th><th>Type</th><th>Source</th><th>Timestamp</th><th>Severity</th><th>Ack</th></tr></thead>
+        <tbody>
+          <tr><td>Fall alert</td><td>Possible fall</td><td>Baby unit</td><td>21 Nov, 10:35 AM</td><td><span class="sev" style="background:#d11400">Critical</span></td><td>—</td></tr>
+          <tr><td>Sound alert</td><td>Cry detected</td><td>Baby unit</td><td>21 Nov, 10:10 AM</td><td><span class="sev" style="background:#f2994a">Warning</span></td><td>✓</td></tr>
+          <tr><td>Wander</td><td>Range limit</td><td>BLE link</td><td>21 Nov, 09:58 AM</td><td><span class="sev" style="background:#f2c94c">Low</span></td><td>✓</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <p class="note">WIREFRAME v1 — layout adapted from "IoT Device Monitoring Dashboard (Community)". Mapping: sidebar nav = our 4 views · Support card → Room receiver status · map area → status hero · device popup → baby/receiver card · Figma alerts table → our event history with severity pills. Login screens excluded (not applicable).</p>
+  </main>
+</body>
+</html>
