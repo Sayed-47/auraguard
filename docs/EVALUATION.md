@@ -36,8 +36,12 @@ python -m server.ai.train --n 500 --seed 7              # retrain + regenerate a
 python firmware/tests/host_ai/gen_vectors.py            # rebuild parity vectors
 ```
 
-Current totals: **103 Python tests** (53 gateway + 21 AI + 5 wander + 12 MCP +
-12 receiver-UI support) and **12 Node contract tests**, all passing.
+Current totals: **128 Python tests** (gateway, AI classifiers, wander, MCP
+tools, vision pipeline, grounded assistant) and **12 Node contract tests**,
+all passing. The vision pipeline additionally has deterministic
+synthetic-scene coverage (still/calm/active/high, no-motion timer, feed loss)
+and the assistant has retrieval-relevance and answer-grounding coverage;
+camera thresholds were calibrated against measured synthetic energies.
 
 ## Known limits (honest evaluation)
 
