@@ -63,6 +63,14 @@ An AI firmware pair, [`esp32_baby_unit_ai`](firmware/esp32_baby_unit_ai/) and [`
 
 Models train offline in pure-stdlib Python ([`server/ai`](server/ai/)) and export to the firmware as a C header. See [docs/AI.md](docs/AI.md) for the pipeline, retraining, and verification, including a host-compiled cross-check that proves the firmware math matches the Python reference. Metrics live in [docs/EVALUATION.md](docs/EVALUATION.md).
 
+## Camera / vision
+
+An optional third modality watches the nursery: a USB webcam or ESP32-CAM MJPEG stream analyzed on the gateway for activity level (still → calm → active → high) and a **no-movement alert** when the scene stays completely still. Classical frame-differencing only — no cloud vision API, no stored frames. See [docs/VISION.md](docs/VISION.md).
+
+## Grounded assistant (RAG)
+
+Ask questions in natural language — "how does the fall gate work?", "was there a cry alert?" — answered with citations from the project docs **and** the live event history. Extractive by default (no LLM needed, no network calls); optional Ollama-compatible LLM grounding via `AURAGUARD_ASK_LLM_URL`/`AURAGUARD_ASK_MODEL`. Available at `POST /api/ask` and as the `ask_auraguard` MCP tool. See [docs/RAG.md](docs/RAG.md).
+
 ## MCP server (AI-agent access)
 
 An optional [Model Context Protocol](https://modelcontextprotocol.io) server exposes the monitor to AI agents:

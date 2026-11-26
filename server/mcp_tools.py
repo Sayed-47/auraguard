@@ -31,6 +31,7 @@ READONLY_TOOLS = (
     "export_events_csv",
     "get_ai_insights",
     "search_auraguard_docs",
+    "ask_auraguard",
 )
 CONTROL_TOOLS = ("acknowledge_alerts",)
 
@@ -129,6 +130,21 @@ class ToolBox:
         if not isinstance(query, str) or not query.strip():
             raise ValueError("query must be a non-empty string")
         return self._docs_index().search(query.strip(), limit)
+
+    def ask_auraguard(self, question: str, limit: int = 6) -> dict[str, Any]:
+        """Grounded answer over the docs and the recent event history."""
+        try:
+            from .ai.rag import GroundedAssistant
+        except ImportError:
+            from ai.rag import GroundedAssistant
+
+        if not isinstance(limit, int) or not 1 <= limit <= 12:
+            raise ValueError("limit must be an integer between 1 and 12")
+        assistant = getattr(self, "_assistant", None)
+        if assistant is None:
+            assistant = GroundedAssistant(docs_root=self._docs_root)
+            self._assistant = assistant
+        return assistant.answer(question, events=self.monitor.store.events(200), limit=limit)
 
     # ----- permission-gated control tool -----
     def acknowledge_alerts(self) -> dict[str, Any]:

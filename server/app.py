@@ -120,6 +120,8 @@ class Settings:
     database: Path | str | None = None
     static_dir: Path = HERE.parent / "dist"
     protocol: str = "uno-room-v1"
+    camera: str | None = None  # webcam index ("0") or ESP32-CAM MJPEG URL
+    camera_no_motion_seconds: float = 15.0
     docs_config: Path | None = None
 
     def __post_init__(self):
@@ -239,9 +241,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.monitor = monitor
         app.state.transport = SerialTransport(monitor, settings.port, settings.baud) if settings.port else None
         app.state.ws_clients = 0
+        app.state.assistant = None
+        app.state.vision = None
+        try:
+            from .ai.rag import GroundedAssistant
+            from .vision import open_source
+            from .vision.monitor import VisionMonitor
+        except ImportError:  # direct run: python server/app.py
+            from ai.rag import GroundedAssistant
+            from vision import open_source
+            from vision.monitor import VisionMonitor
+
+        app.state.assistant = GroundedAssistant()
+        if settings.camera:
+            app.state.vision = VisionMonitor(
+                open_source(settings.camera),
+                no_motion_seconds=settings.camera_no_motion_seconds,
+            )
+            app.state.vision.start()
 
         async def watchdog():
             while True:
+                vision = getattr(app.state, "vision", None)
+                if vision is not None:
+                    for kind, severity, title, detail in vision.drain_events():
+                        monitor.event(kind, severity, title, detail)
                 monitor.tick()
                 await asyncio.sleep(0.25)
 
@@ -251,17 +275,44 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             yield
         finally:
+            if app.state.vision is not None:
+                app.state.vision.stop()
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
             store.close()
+
+    def with_vision(snapshot: dict) -> dict:
+        vision = getattr(app.state, "vision", None)
+        if vision is not None:
+            snapshot = dict(snapshot)
+            snapshot["vision"] = vision.status()
+        snapshot["assistant"] = app.state.assistant is not None
+        return snapshot
 
     # docs_url/redoc_url are disabled: /docs belongs to the live documentation module.
     app = FastAPI(title="AuraGuard local gateway", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.get("/api/status")
     async def status(request: Request):
-        return request.app.state.monitor.snapshot()
+        return with_vision(request.app.state.monitor.snapshot())
+
+    @app.post("/api/ask")
+    async def ask(request: Request):
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(400, "JSON body required: {\"question\": \"...\"}")
+        question = body.get("question")
+        if not isinstance(question, str) or not question.strip():
+            raise HTTPException(422, "question must be a non-empty string")
+        if len(question) > 500:
+            raise HTTPException(422, "question must be at most 500 characters")
+        limit = body.get("limit", 6)
+        if not isinstance(limit, int) or not 1 <= limit <= 12:
+            raise HTTPException(422, "limit must be an integer between 1 and 12")
+        monitor = request.app.state.monitor
+        return request.app.state.assistant.answer(question.strip(), events=monitor.store.events(200), limit=limit)
 
     @app.get("/api/history")
     async def history(request: Request, limit: int = Query(default=120, ge=1, le=86400)):
@@ -326,7 +377,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         websocket.app.state.ws_clients += 1
         try:
             while True:
-                await asyncio.wait_for(websocket.send_json(websocket.app.state.monitor.snapshot()), timeout=5.0)
+                await asyncio.wait_for(websocket.send_json(with_vision(websocket.app.state.monitor.snapshot())), timeout=5.0)
                 await asyncio.sleep(1.0)
         except (WebSocketDisconnect, RuntimeError, TimeoutError):
             pass
@@ -368,7 +419,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     return app
 
 
-app = create_app(Settings(port=os.getenv("AURAGUARD_PORT"), protocol=os.getenv("AURAGUARD_PROTOCOL", "uno-room-v1")))
+app = create_app(Settings(port=os.getenv("AURAGUARD_PORT"), protocol=os.getenv("AURAGUARD_PROTOCOL", "uno-room-v1"), camera=os.getenv("AURAGUARD_CAMERA")))
 
 
 def main():
@@ -379,6 +430,8 @@ def main():
     parser.add_argument("--host", default="127.0.0.1", help="HTTP bind address (default: 127.0.0.1)")
     parser.add_argument("--http-port", type=int, default=8000, help="HTTP port (default: 8000)")
     parser.add_argument("--db", type=Path, help="Optional local SQLite path; protocols have separate defaults")
+    parser.add_argument("--camera", help="Nursery camera: webcam index (0, 1, ...) or ESP32-CAM MJPEG URL (http://ip/stream)")
+    parser.add_argument("--camera-no-motion-seconds", type=float, default=15.0, help="Seconds of still scene before the no-movement camera alert (default: 15)")
     parser.add_argument("--list-ports", action="store_true", help="List OS serial ports and exit")
     args = parser.parse_args()
     if args.list_ports:
@@ -392,7 +445,7 @@ def main():
     if args.baud <= 0 or not 1 <= args.http_port <= 65535:
         parser.error("baud must be positive and HTTP port must be between 1 and 65535")
     import uvicorn
-    config = Settings(port=args.port, baud=args.baud, database=args.db, protocol=args.protocol)
+    config = Settings(port=args.port, baud=args.baud, database=args.db, protocol=args.protocol, camera=args.camera, camera_no_motion_seconds=args.camera_no_motion_seconds)
     print("AuraGuard: LIVE — waiting for hardware")
     print(f"Protocol: {args.protocol}")
     print("Docs module: /docs (public) and /docs/admin (token in server/data/docs-config.json)")

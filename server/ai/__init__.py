@@ -10,24 +10,44 @@ Pipeline: simulate or collect windows -> extract features -> train
 sketch. See ``docs/AI.md``.
 """
 
-from server.ai.features import (
-    AUDIO_BURSTS,
-    AUDIO_BURST_SAMPLES,
-    AUDIO_FEATURE_NAMES,
-    AUDIO_SAMPLE_RATE,
-    BAND_LOW_BINS,
-    BAND_MID_BINS,
-    BAND_SUB_BINS,
-    MOTION_FEATURE_NAMES,
-    MOTION_SAMPLE_RATE,
-    MOTION_WINDOW_SAMPLES,
-    audio_burst_features,
-    audio_window_features,
-    motion_window_features,
-)
-from server.ai.models import SoftmaxRegression, load_model, save_model
-from server.ai.proximity import ProximityTracker, Zone
-from server.ai.fusion import FusionInput, FusionResult, fuse
+try:
+    from server.ai.features import (
+        AUDIO_BURSTS,
+        AUDIO_BURST_SAMPLES,
+        AUDIO_FEATURE_NAMES,
+        AUDIO_SAMPLE_RATE,
+        BAND_LOW_BINS,
+        BAND_MID_BINS,
+        BAND_SUB_BINS,
+        MOTION_FEATURE_NAMES,
+        MOTION_SAMPLE_RATE,
+        MOTION_WINDOW_SAMPLES,
+        audio_burst_features,
+        audio_window_features,
+        motion_window_features,
+    )
+    from server.ai.models import SoftmaxRegression, load_model, save_model
+    from server.ai.proximity import ProximityTracker, Zone
+    from server.ai.fusion import FusionInput, FusionResult, fuse
+except ImportError:  # direct run with server/ on sys.path
+    from ai.features import (
+        AUDIO_BURSTS,
+        AUDIO_BURST_SAMPLES,
+        AUDIO_FEATURE_NAMES,
+        AUDIO_SAMPLE_RATE,
+        BAND_LOW_BINS,
+        BAND_MID_BINS,
+        BAND_SUB_BINS,
+        MOTION_FEATURE_NAMES,
+        MOTION_SAMPLE_RATE,
+        MOTION_WINDOW_SAMPLES,
+        audio_burst_features,
+        audio_window_features,
+        motion_window_features,
+    )
+    from ai.models import SoftmaxRegression, load_model, save_model
+    from ai.proximity import ProximityTracker, Zone
+    from ai.fusion import FusionInput, FusionResult, fuse
 
 __all__ = [
     "AUDIO_BURSTS",

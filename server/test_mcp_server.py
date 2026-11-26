@@ -122,6 +122,13 @@ class ToolTests(unittest.TestCase):
             self.assertTrue(result["ok"])
             self.assertEqual(result["status"], "pending")
 
+    def test_ask_auraguard_tool(self):
+        result = self.box.ask_auraguard("was there a fall alert?")
+        self.assertIn("answer", result)
+        self.assertTrue(any(c["source"] == "events" for c in result["citations"]))
+        with self.assertRaises(ValueError):
+            self.box.ask_auraguard("ok", limit=99)
+
     def test_manifest_covers_all_tools(self):
         names = {row["name"] for row in tool_manifest()}
         self.assertEqual(names, set(READONLY_TOOLS) | set(CONTROL_TOOLS))
