@@ -80,6 +80,19 @@ class SimulationTests(unittest.TestCase):
                 self.assertEqual(client.app.state.care.device, "auraguard-sim-room")
                 self.assertEqual(client.post("/api/control", json={"action": "acknowledge"}).status_code, 409)
 
+    def test_app_starts_without_the_optional_vision_packages(self):
+        # The hosted deploy installs server/requirements.txt only (no numpy / OpenCV).
+        import sys
+        from unittest import mock
+        from fastapi.testclient import TestClient
+        from app import Settings, create_app
+        blocked = {name: None for name in ("numpy", "cv2")}
+        blocked.update({name: None for name in list(sys.modules) if name.split(".")[0] == "vision" or name.startswith("server.vision")})
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(sys.modules, blocked):
+            with TestClient(create_app(Settings(database=":memory:", docs_config=Path(folder) / "docs.json", simulate=True))) as client:
+                self.assertEqual(client.get("/healthz").status_code, 200)
+                self.assertTrue(client.get("/api/status").json()["simulation"]["active"])
+
     def test_documented_direct_run_imports_cleanly(self):
         import subprocess
         import sys

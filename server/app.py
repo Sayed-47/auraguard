@@ -312,15 +312,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.vision = None
         try:
             from .ai.rag import GroundedAssistant
-            from .vision import open_source
-            from .vision.monitor import VisionMonitor
         except ImportError:  # direct run: python server/app.py
             from ai.rag import GroundedAssistant
-            from vision import open_source
-            from vision.monitor import VisionMonitor
 
         app.state.assistant = GroundedAssistant()
         if settings.camera:
+            # Imported only when a camera is requested: the vision pipeline needs the
+            # optional numpy/OpenCV packages (server/requirements-vision.txt).
+            try:
+                from .vision import open_source
+                from .vision.monitor import VisionMonitor
+            except ImportError:
+                from vision import open_source
+                from vision.monitor import VisionMonitor
             app.state.vision = VisionMonitor(
                 open_source(settings.camera),
                 no_motion_seconds=settings.camera_no_motion_seconds,
