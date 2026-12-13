@@ -80,6 +80,14 @@ class SimulationTests(unittest.TestCase):
                 self.assertEqual(client.app.state.care.device, "auraguard-sim-room")
                 self.assertEqual(client.post("/api/control", json={"action": "acknowledge"}).status_code, 409)
 
+    def test_documented_direct_run_imports_cleanly(self):
+        import subprocess
+        import sys
+        root = Path(__file__).resolve().parents[1]
+        result = subprocess.run([sys.executable, "server/app.py", "--help"], cwd=root, capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stderr[-400:])
+        self.assertIn("--simulate", result.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

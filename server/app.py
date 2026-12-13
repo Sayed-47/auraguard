@@ -34,6 +34,9 @@ try:
     from .care.api import register_care_routes
     from .sim import SimulatedTransport
 except ImportError:
+    # Direct run (python server/app.py): server/ai/simulate.py imports server.ai.*, so the repo root must be importable.
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from state import MAX_LINE_BYTES, PROTOCOLS, Monitor, Store
     from docs_module import register_docs_routes
     from care.api import register_care_routes
