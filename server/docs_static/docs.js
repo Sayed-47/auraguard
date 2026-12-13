@@ -101,6 +101,10 @@ function renderLive(live) {
     Object.assign(el("span", "chip", `link ${status}`), { dataset: { tone: toneForStatus(status) } }),
     el("span", "chip", `${live.event_total} events stored`),
   );
+  if (live.simulation) {
+    const sim = live.simulation;
+    chips.prepend(Object.assign(el("span", "chip", `SIMULATION: replaying ${sim.activity} (${sim.accel_g} g)`), { dataset: { tone: "amber" }, title: sim.source }));
+  }
   if (live.receiver && live.receiver.armed !== null && live.receiver.armed !== undefined) {
     chips.appendChild(el("span", "chip", live.receiver.armed ? "armed" : "disarmed"));
   }

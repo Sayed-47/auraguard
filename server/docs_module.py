@@ -254,6 +254,7 @@ def live_payload(app: FastAPI, settings: Any) -> dict[str, Any]:
     receiver = snapshot.get("receiver")
     return {
         "generated_at": snapshot["timestamp"],
+        "simulation": app.state.simulation.status() if getattr(app.state, "simulation", None) is not None else None,
         "protocol": snapshot["protocol"],
         "session_started_at": snapshot["session_started_at"],
         "connection": {

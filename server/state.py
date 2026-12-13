@@ -220,6 +220,7 @@ class Monitor:
             raise ValueError("unsupported device protocol")
         self.protocol = protocol
         self.on_event = None  # optional observer, e.g. the ChronicCare telemetry bridge
+        self.event_suffix = ""  # simulation mode marks every stored event detail
         self.store = store
         self.mode = mode
         self.port = port
@@ -284,7 +285,7 @@ class Monitor:
             "type": kind,
             "severity": severity,
             "title": title,
-            "detail": detail,
+            "detail": detail + self.event_suffix,
             "timestamp": iso(self.clock.now()),
             "acknowledged": False,
         }

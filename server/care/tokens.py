@@ -38,10 +38,13 @@ STOPWORDS = frozenset(
 
 
 def estimate_tokens(text: str) -> int:
-    """Heuristic token estimate: long words split into ~4-character pieces."""
+    """Heuristic token estimate: one token per short word, long words in ~5-character pieces."""
     total = 0
     for piece in _PIECE.findall(text):
-        total += max(1, math.ceil(len(piece) / 4)) if piece[0].isalpha() else max(1, math.ceil(len(piece) / 3))
+        if piece[0].isalpha():
+            total += 1 if len(piece) <= 8 else math.ceil(len(piece) / 5)
+        else:
+            total += max(1, math.ceil(len(piece) / 3))
     return total
 
 

@@ -63,6 +63,20 @@ An AI firmware pair, [`esp32_baby_unit_ai`](firmware/esp32_baby_unit_ai/) and [`
 
 Models train offline in pure-stdlib Python ([`server/ai`](server/ai/)) and export to the firmware as a C header. See [docs/AI.md](docs/AI.md) for the pipeline, retraining, and verification, including a host-compiled cross-check that proves the firmware math matches the Python reference. Metrics live in [docs/EVALUATION.md](docs/EVALUATION.md).
 
+## Simulation mode (no hardware needed)
+
+```bash
+python server/app.py --simulate
+```
+
+With no receiver attached, the gateway can replay **real recorded sensor data** instead of waiting. [`data/recordings/imu_bench_50hz.csv`](data/recordings/README.md) holds ten labelled MPU6050 recordings (rest, walking, running, sitting, standing, lying down, turning, slight impact, hard impact, fall simulation) captured from the baby unit at 50 Hz. Simulation mode feeds them sample by sample through a port of the baby unit's fall logic and the shipped motion classifier, and turns the decisions into the same log lines the ESP32 room unit prints, so the parser, event history, dashboard and ChronicCare layer all run as they do with hardware.
+
+- A fall alert appears only when the fall logic and classifier decide one on the recorded data; nothing is scripted to "look good".
+- Cry episodes are synthetic audio scored by the shipped cry classifier. Link loss and the ACK press are scripted.
+- The dashboard shows a permanent **SIMULATION MODE** bar with the recording being replayed and the model's current output, `/api/status` carries a `simulation` object, and every stored event detail ends with a simulation marker.
+
+The hosted deployment runs in this mode (`AURAGUARD_SIMULATE=1` in the `Procfile`). The default for a local run is unchanged: live hardware only, and no substitute readings.
+
 ## ChronicCare layer
 
 A server-side second stage ([`server/care/`](server/care/)) builds a 24-hour picture from the same events: hourly features compared with the baby's own 7-day baseline, an explainable 0-100 risk score, and a caregiver action card whose steps are quoted from or traced to a small knowledge base ([`knowledge_base/`](knowledge_base/README.md)). A model router can hand card writing to any OpenAI-compatible endpoint; input and output guardrails wrap it, and a deterministic generator takes over whenever no model is configured or a model's card fails a check. Every response names the generator that wrote it.
@@ -79,7 +93,7 @@ Design, API, risk rules, guardrails and token optimisation: [docs/CHRONICCARE.md
 python -m evals.run_eval
 ```
 
-One command compares the on-device classifiers against two alternatives, eight anomaly-detector configurations, four retrieval strategies, four prompt sizes, every card generator on 13 golden cases, and 15 failure scenarios, then writes [`evals/latest_eval_report.md`](evals/latest_eval_report.md). The server's defaults are tested to match what the report selected. Language-model rows are present only when an endpoint was configured for the run. Method and findings: [docs/EVALUATION.md](docs/EVALUATION.md).
+One command runs the shipped motion model on the real recorded sensor data, compares the on-device classifiers against two alternatives, eight anomaly-detector configurations, four retrieval strategies, four prompt sizes, every card generator on 13 golden cases, and 15 failure scenarios, then writes [`evals/latest_eval_report.md`](evals/latest_eval_report.md). The server's defaults are tested to match what the report selected. Language-model rows are present only when an endpoint was configured for the run; the committed report includes three OpenAI models. Method and findings: [docs/EVALUATION.md](docs/EVALUATION.md).
 
 ## Hardware v2.0: two ESP32 boards, direct BLE
 
@@ -149,6 +163,8 @@ The receiver clears its sound flag after more than 2.5 seconds without another `
 | `server/care/` | ChronicCare layer: telemetry API, anomaly detection, risk fusion, retrieval, guardrails, model router. |
 | `knowledge_base/` | Caregiver guidance corpus used for retrieval (not clinically reviewed). |
 | `evals/` | Golden cases, the evaluation harness, and the latest generated report. |
+| `data/recordings/` | Real MPU6050 recordings from the baby unit, used by the evaluation and by simulation mode. |
+| `server/sim.py`, `server/ai/replay.py` | Simulation mode and the replay of recorded data through the fall logic. |
 | `firmware/esp32_baby_unit_v2/`, `firmware/esp32_room_unit_v2/` | v2.0 dual-ESP32 direct-BLE sketches (designed, not bench-tested). |
 | `docs/SCREENSHOTS.md` | Visual tour and instructions for capturing real hardware screenshots. |
 | `docs/screenshots/overview-preview.svg` | Labeled illustration of the disconnected dashboard layout. |

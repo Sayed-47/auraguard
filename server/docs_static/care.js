@@ -128,6 +128,15 @@
       wrap.appendChild(table(["Model", "Accuracy", "Macro-F1", "Stored values", "Host µs / inference"], Object.entries(data.candidates).map(([name, row]) => ({ selected: name === data.selected, cells: [name + (name === data.shipped ? " — shipped" : ""), percent(row.accuracy), row.macro_f1.toFixed(4), String(row.stored_values), String(row.host_microseconds_per_inference)] }))));
     }
 
+    const real = suites.real_imu;
+    if (real) {
+      wrap.appendChild(el("h3", "subhead", "Shipped motion model on real recorded sensor data"));
+      wrap.appendChild(el("p", "section-note", `${real.data} ${real.limitation}`));
+      wrap.appendChild(table(["Recording", "Seconds", "Peak g", "Windows normal / active / fall", "Fall candidates", "Fall alerts", "Vetoed by model"], Object.entries(real.activities).map(([name, row]) => ({ cells: [name, String(row.seconds), String(row.peak_accel_g), `${row.window_classes.normal} / ${row.window_classes.active} / ${row.window_classes.fall}`, String(row.fall_candidates), String(row.fall_alerts), String(row.vetoed_by_model)] }))));
+      wrap.appendChild(el("p", "section-note", `Everyday activities (${real.everyday_activities.seconds} s): ${real.everyday_activities.fall_alerts} fall alerts. ${real.finding}`));
+      wrap.appendChild(table(["Model (trained on simulator only)", "Stationary windows called normal", "Moving windows called active", "Everyday windows called fall"], Object.entries(real.model_comparison_on_everyday_windows).map(([name, row]) => ({ selected: name === real.selected, cells: [name, percent(row.stationary_windows_called_normal), percent(row.moving_windows_called_active), `${row.everyday_windows_called_fall} of ${row.everyday_windows}`] }))));
+    }
+
     wrap.appendChild(el("h3", "subhead", "Anomaly detectors (held-out seeds)"));
     wrap.appendChild(table(["Configuration", "Precision", "Recall", "F1", "False-alarm hours / normal day"], Object.entries(suites.anomaly.test).map(([name, row]) => ({ selected: name === suites.anomaly.selected, cells: [name, percent(row.precision), percent(row.recall), row.f1.toFixed(4), String(row.false_alarm_hours_per_normal_day)] }))));
 
@@ -150,6 +159,8 @@
     const cards = suites.action_cards;
     wrap.appendChild(el("h3", "subhead", `Action cards on ${Object.values(cards.generators)[0].summary.cases} golden cases`));
     wrap.appendChild(table(["Generator", "All checks", "Tier", "Schema", "Grounded", "Safety", "p95 latency", "Composite"], Object.entries(cards.generators).map(([name, data]) => ({ selected: name === cards.selected, cells: [name, percent(data.summary.all_checks_passed), percent(data.summary.tier_accuracy), percent(data.summary.schema_valid), percent(data.summary.grounded), percent(data.summary.safety), `${data.summary.latency_ms_p95} ms`, data.summary.composite.score.toFixed(4)] }))));
+    const raw = Object.entries(cards.generators).filter(([, data]) => data.summary.raw_model_output);
+    if (raw.length) wrap.appendChild(table(["Model output before guardrails", "Answered", "Schema valid", "Tier matched engine", "Disclaimer exact", "Mean grounding share", "Card served by the model"], raw.map(([name, data]) => { const r = data.summary.raw_model_output; return { cells: [name, `${r.answered}/${data.summary.cases}`, percent(r.schema_valid), percent(r.tier_matched_engine), percent(r.disclaimer_exact), String(r.mean_grounding_share), percent(data.summary.served_by_model)] }; })));
     wrap.appendChild(el("p", "section-note", cards.note));
 
     wrap.appendChild(el("h3", "subhead", `Resilience and fallback (${percent(suites.resilience.pass_rate)} passing)`));

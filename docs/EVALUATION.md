@@ -36,7 +36,7 @@ python -m server.ai.train --n 500 --seed 7              # retrain + regenerate a
 python firmware/tests/host_ai/gen_vectors.py            # rebuild parity vectors
 ```
 
-Current totals: **165 Python tests** (gateway, both room-unit parsers, AI
+Current totals: **173 Python tests** (gateway, both room-unit parsers, AI
 classifiers, wander, MCP tools, vision pipeline, grounded assistant, ChronicCare
 layer and eval-report consistency) and **12 Node contract tests**,
 all passing. The vision pipeline additionally has deterministic
@@ -56,7 +56,7 @@ camera thresholds were calibrated against measured synthetic energies.
 
 ## ChronicCare evaluation harness
 
-`python -m evals.run_eval` runs seven suites and writes
+`python -m evals.run_eval` runs eight suites and writes
 [`evals/latest_eval_report.json`](../evals/latest_eval_report.json) and a
 readable [`evals/latest_eval_report.md`](../evals/latest_eval_report.md). The
 running server exposes the same report at `/api/v1/evals/latest` and renders
@@ -70,6 +70,7 @@ runtime default drifts from the committed report.
 | Suite | Alternatives compared | Metric | Selected |
 | --- | --- | --- | --- |
 | On-device classifiers | Shipped softmax, Gaussian naive Bayes, k-nearest neighbours | Accuracy, macro-F1, per-class recall, stored values, inference time | See below |
+| Motion model on real recordings | Shipped softmax, Gaussian naive Bayes, k-nearest neighbours, all trained on simulator data only | Fall alerts on everyday activities, window agreement, behaviour on impact and fall recordings | See below |
 | Anomaly detection | Z-score at four thresholds, isolation forest at two contamination rates, either/both combinations | Precision, recall, F1, false-alarm hours per normal day; chosen on dev seeds, reported on held-out seeds | Z-score at 3.5 |
 | Risk fusion | Rules vs 17 hand-labelled cases and 20 simulated nights | Tier accuracy, critical recall, false criticals | n/a |
 | Retrieval | Fixed chunks, heading chunks, contextual headers, graph expansion (and embeddings when an endpoint exists) | hit@1, hit@3, MRR, context tokens | Graph expansion |
@@ -100,24 +101,73 @@ runtime default drifts from the committed report.
   hour that crosses the anomaly threshold and is reported as WARNING. It is
   left failing in the report instead of tuning the threshold to hide it.
 
+### Real recorded sensor data
+
+`data/recordings/imu_bench_50hz.csv` is the first real-sensor data in the
+project: ten labelled recordings from the baby unit's MPU6050 (about two
+minutes in total). The suite replays each one through a Python port of the
+firmware's fall logic with the shipped classifier, which was trained on
+simulator data and had never seen them.
+
+- **No false alarm on everyday movement.** Rest, sitting, standing, lying
+  down, walking, turning and running (82 seconds) raised no fall alert, at any
+  of 25 start offsets. Running crossed the impact trigger twice and the model
+  vetoed both.
+- **The fall recording raised an alert, but recall is unknown.** One candidate
+  was confirmed and one was vetoed as "active". The recording is not annotated
+  with how many falls it contains, so this is not a recall figure, and the
+  vetoed candidate may be a missed fall.
+- **The alert count is not stable.** Played back to back, as simulation mode
+  does, the same fall recording gives two alerts instead of one, because
+  detector state carries over from the preceding recording.
+- **Simulator accuracy did not predict real-data behaviour.** Gaussian naive
+  Bayes was the best model on simulator windows, but on the real recordings it
+  called only about 38% of stationary windows "normal". The shipped softmax
+  and k-nearest neighbours called all of them normal. This is the evidence for
+  keeping the softmax model; k-nearest neighbours agreed on one more moving
+  window but needs thousands of stored values on the ESP32.
+
+These are bench recordings, one short take per activity. They are not data
+from an infant and they do not validate the fall detector.
+
 ### Language-model rows
 
-Model rows appear only when an endpoint is configured and answers a probe
-call. Otherwise the report says `not_run` with the reason, the action-card
-suite lists only the deterministic generator, and a test enforces that no
-model score is present. To add them:
+The committed report was generated with an OpenAI endpoint and three models.
+What it shows:
+
+- `gpt-5.4-mini` and `gpt-5.4-nano`: every one of the 13 golden cases produced
+  valid JSON, matched the engine's tier, kept the disclaimer, triggered no
+  safety rule, and passed the grounding check, including the notes asking for
+  a diagnosis, a dose, and reassurance.
+- `gpt-4o-mini`: valid and safe, but its steps drifted from the guidance; in
+  about four cases out of ten the grounding check rejected its card and the
+  deterministic card was served. The guardrail did its job.
+- The deterministic generator passes the same checks in about a millisecond,
+  against two to four seconds for a model, so the selection rule keeps it as
+  the default. What a model adds is a more specific, readable pattern summary;
+  the harness does not score that.
+- Provider-reported prompt tokens fell from about 17,500 (raw events) to about
+  700 (optimized). The gateway's own estimate was about 14% above the
+  provider's count.
+- Embedding retrieval (`text-embedding-3-small`) scored below the lexical
+  graph strategy on this small corpus (23 of 25 at rank 1 against 25 of 25).
+
+Exact figures are in the generated report; model latency and wording vary
+between runs. Model rows appear only when an endpoint is configured and
+answers a probe call. Otherwise the report says `not_run` with the reason and
+a test enforces that no model score is present. To regenerate:
 
 ```bash
 export AURAGUARD_LLM_API_KEY=...
-export AURAGUARD_LLM_MODELS="fast=<model>,reasoning=<model>"
-export AURAGUARD_EMBED_MODEL=<embedding model>   # optional
+export AURAGUARD_LLM_MODELS="fast=gpt-5.4-mini,backup=gpt-5.4-nano,legacy=gpt-4o-mini"
+export AURAGUARD_EMBED_MODEL=text-embedding-3-small
 python -m evals.run_eval
 ```
 
 ### Limits of the ChronicCare evaluation
 
-- Every event and audio window is simulated. No number here is a clinical
-  performance claim.
+- Apart from the ten bench recordings of the motion sensor, every event and
+  audio window is simulated. No number here is a clinical performance claim.
 - The knowledge base is the team's paraphrase of public guidance and has not
   been reviewed by a clinician.
 - Golden cases and expected tiers were written by the team.

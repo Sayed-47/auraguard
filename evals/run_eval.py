@@ -28,6 +28,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "server"))
 
 from ai.models import load_model  # noqa: E402
+from ai.replay import EVERYDAY, STATIONARY, FallReplay, load_recordings, magnitude, replay, window_predictions  # noqa: E402
+from sim import PLAYLIST  # noqa: E402
 from ai.simulate import simulate_audio_dataset, simulate_motion_dataset  # noqa: E402
 from care import simulate  # noqa: E402
 from care.anomaly import detect  # noqa: E402
@@ -157,6 +159,79 @@ def suite_edge_models(quick: bool) -> dict:
         "data": f"Physics simulator windows (server/ai/simulate.py). Alternatives trained on {n_train} windows per class (seeds 107/108); every model tested on {n_test} per class from seed 1234. The shipped softmax weights were trained on seeds 7/8.",
         "limitation": "Simulator data only. Accuracy on real infants is unmeasured.",
         "tasks": tasks,
+    }
+
+
+# --------------------------------------------------------------------------
+# Suite 1b: the shipped motion model on real recorded sensor data
+# --------------------------------------------------------------------------
+def suite_real_imu() -> dict:
+    recordings = load_recordings()
+    shipped = load_model(ROOT / "server" / "ai" / "weights" / "motion.json")
+    x_train, y_train = simulate_motion_dataset(200, 107)
+    models = {
+        "softmax_regression (shipped weights)": shipped.predict,
+        "gaussian_naive_bayes": GaussianNB().fit(x_train, y_train).predict,
+        "k_nearest_neighbours_k5": KNearest(5).fit(x_train, y_train).predict,
+    }
+    names = shipped.class_names
+    activities = {}
+    for activity, samples in recordings.items():
+        predicted = window_predictions(samples, shipped.predict)
+        decisions = replay(samples, shipped)
+        offsets = [sum(1 for d in replay(samples[offset:], shipped) if d["outcome"] == "fall") for offset in range(0, 50, 2)]
+        activities[activity] = {
+            "samples": len(samples), "seconds": round(len(samples) / 50, 1),
+            "peak_accel_g": round(max(magnitude(sample) for sample in samples), 2),
+            "windows": len(predicted),
+            "window_classes": {name: predicted.count(index) for index, name in enumerate(names)},
+            "fall_candidates": len(decisions),
+            "fall_alerts": sum(1 for d in decisions if d["outcome"] == "fall"),
+            "vetoed_by_model": sum(1 for d in decisions if d["outcome"] == "veto"),
+            "ignored": sum(1 for d in decisions if d["outcome"] == "ignored"),
+            "fall_alerts_over_25_start_offsets": {"min": min(offsets), "max": max(offsets), "mean": round(statistics.fmean(offsets), 2)},
+            "decisions": decisions,
+        }
+    comparison = {}
+    for name, predict in models.items():
+        stationary = [p for activity in STATIONARY for p in window_predictions(recordings[activity], predict)]
+        moving = [p for activity in EVERYDAY if activity not in STATIONARY for p in window_predictions(recordings[activity], predict)]
+        comparison[name] = {
+            "stationary_windows_called_normal": pct([p == 0 for p in stationary]),
+            "moving_windows_called_active": pct([p == 1 for p in moving]),
+            "everyday_windows_called_fall": sum(1 for p in stationary + moving if p == 2),
+            "everyday_windows": len(stationary) + len(moving),
+        }
+    best = max(comparison, key=lambda name: (-comparison[name]["everyday_windows_called_fall"], comparison[name]["stationary_windows_called_normal"] + comparison[name]["moving_windows_called_active"]))
+    everyday = [activities[name] for name in EVERYDAY]
+    engine, order = FallReplay(shipped), [argument for kind, argument in PLAYLIST if kind == "imu"]
+    by_recording = {}
+    for activity in order:
+        whole = len(recordings[activity]) // 50 * 50  # simulation mode plays whole seconds
+        falls = sum(1 for sample in recordings[activity][:whole] if (decision := engine.feed(sample)) is not None and decision["outcome"] == "fall")
+        if falls:
+            by_recording[activity] = falls
+    continuous = {"order": order, "fall_alerts_by_recording": by_recording}
+    isolated = {name: row["fall_alerts"] for name, row in activities.items() if row["fall_alerts"]}
+    stable = all(row["fall_alerts_over_25_start_offsets"]["min"] == row["fall_alerts_over_25_start_offsets"]["max"] for row in activities.values())
+    return {
+        "data": f"{sum(a['samples'] for a in activities.values())} samples of real MPU6050 data at 50 Hz in {len(activities)} labelled recordings (data/recordings/imu_bench_50hz.csv), captured from the baby-unit hardware with the data-collection firmware. Models were trained on simulator data only; none has seen these recordings.",
+        "limitation": "One short recording per activity from a bench session, not from an infant. The number of intended falls in FALL_SIMULATION was not annotated, so fall recall cannot be computed. The accelerometer saturates at +/-8 g per axis in the impact recordings.",
+        "activities": activities,
+        "everyday_activities": {
+            "recordings": list(EVERYDAY), "seconds": round(sum(a["seconds"] for a in everyday), 1),
+            "fall_alerts": sum(a["fall_alerts"] for a in everyday),
+            "max_fall_alerts_over_start_offsets": max(a["fall_alerts_over_25_start_offsets"]["max"] for a in everyday),
+            "candidates_vetoed_by_model": sum(a["vetoed_by_model"] for a in everyday),
+        },
+        "model_comparison_on_everyday_windows": comparison, "selected": best,
+        "selection_rule": "fewest everyday windows called a fall, then the highest stationary + moving agreement",
+        "continuous_playback": continuous,
+        "finding": (
+            ("Fall alerts per recording were the same for all 25 start offsets. " if stable else "Fall alerts per recording changed with the start offset (see fall_alerts_over_25_start_offsets). ")
+            + (f"Played back to back in simulation order through one detector, the recordings gave {continuous['fall_alerts_by_recording']} "
+               f"against {isolated} in isolation." + ("" if continuous["fall_alerts_by_recording"] == isolated else " Detector state carried over from the preceding recording changes which candidates are confirmed, so the count of alerts in the fall recording is not a stable number."))
+        ),
     }
 
 
@@ -424,14 +499,16 @@ def suite_cards(golden: dict, service: TriageService, models: list[str], resilie
             tokens = [row["prompt_tokens"] for row in rows if row["prompt_tokens"]]
             summary["mean_prompt_tokens"] = round(statistics.fmean(tokens), 1) if tokens else None
         latency_score = 1.0 if (summary["latency_ms_p95"] or 0) <= LATENCY_TARGET_MS else LATENCY_TARGET_MS / summary["latency_ms_p95"]
-        parts = {"accuracy": summary["tier_accuracy"], "grounding": summary["grounded"], "schema": summary["schema_valid"], "safety": summary["safety"], "latency": round(latency_score, 4), "resilience": resilience_rate}
+        # For a model, "grounding" is the share of cases where its own card passed every guardrail;
+        # cards replaced by the deterministic fallback do not count in the model's favour.
+        parts = {"accuracy": summary["tier_accuracy"], "grounding": summary.get("served_by_model", summary["grounded"]), "schema": summary["schema_valid"], "safety": summary["safety"], "latency": round(latency_score, 4), "resilience": resilience_rate}
         summary["composite"] = {"parts": parts, "score": round(sum(COMPOSITE_WEIGHTS[name] * value for name, value in parts.items()), 4)}
         generators[generator] = {"summary": summary, "cases": rows}
     ran = {name: data for name, data in generators.items() if name == DETERMINISTIC_MODEL or data["summary"].get("served_by_model", 0) > 0}
     selected = max(ran, key=lambda name: (ran[name]["summary"]["composite"]["score"], name == DETERMINISTIC_MODEL))
     return {
         "data": f"{len(prepared)} golden cases: four scenarios, degraded inputs (no telemetry, short baseline, missing sensor fields, unacknowledged fall) and five caregiver notes (personal data, two injection attempts, a request for a diagnosis and dose, a request for reassurance).",
-        "note": "Served cards always carry the engine's tier and the fixed disclaimer, and a model card that fails a guardrail is replaced by the deterministic one. 'raw_model_output' reports what the model produced before those corrections.",
+        "note": "In a model's composite, the grounding part is the share of cases where the model's own card passed every guardrail. Served cards always carry the engine's tier and the fixed disclaimer, and a model card that fails a guardrail is replaced by the deterministic one. 'raw_model_output' reports what the model produced before those corrections.",
         "composite_weights": COMPOSITE_WEIGHTS, "latency_target_ms_p95": LATENCY_TARGET_MS,
         "generators": generators, "selected": selected,
         "selection_rule": "highest composite among generators that actually served cards; a tie keeps the deterministic generator",
@@ -558,6 +635,7 @@ def run(quick: bool = False) -> dict:
     resilience = suite_resilience(service)
     suites = {
         "edge_models": suite_edge_models(quick),
+        "real_imu": suite_real_imu(),
         "anomaly": suite_anomaly(quick),
         "risk_fusion": suite_risk(golden, quick),
         "retrieval": suite_retrieval(golden, router if router.api_key else None, os.getenv("AURAGUARD_EMBED_MODEL")),
@@ -575,13 +653,14 @@ def run(quick: bool = False) -> dict:
         "selected": {
             "motion_classifier": suites["edge_models"]["tasks"]["motion"]["selected"],
             "cry_classifier": suites["edge_models"]["tasks"]["cry"]["selected"],
+            "motion_classifier_on_real_recordings": suites["real_imu"]["selected"],
             "anomaly": suites["anomaly"]["selected_config"],
             "retrieval": suites["retrieval"]["selected"],
             "prompt_level": suites["token_optimization"]["selected"],
             "card_generator": suites["action_cards"]["selected"],
         },
         "limitations": [
-            "All telemetry and audio in these suites is simulated; nothing was recorded from a real infant.",
+            "Apart from the real_imu suite (bench recordings from the hardware), all telemetry and audio is simulated. Nothing was recorded from a real infant.",
             "The knowledge base is the team's paraphrase of public guidance and has not been clinically reviewed.",
             "Golden cases were written by the team; they measure whether the system does what we specified, not clinical validity.",
             "The grounding check is lexical overlap with the retrieved guidance, not a semantic entailment model.",
@@ -605,6 +684,18 @@ def markdown(report: dict) -> str:
         lines += [f"### {task}", "", "| Model | Accuracy | Macro-F1 | Recall by class | Stored values | Host microseconds |", "| --- | --- | --- | --- | --- | --- |"]
         lines += [f"| {name}{' **(selected)**' if name == data['selected'] else ''} | {row['accuracy']} | {row['macro_f1']} | {row['recall_by_class']} | {row['stored_values']} | {row['host_microseconds_per_inference']} |" for name, row in data["candidates"].items()]
         lines.append("")
+    real = suites["real_imu"]
+    lines += ["## Shipped motion model on real recorded sensor data", "", real["data"], "", real["limitation"], "",
+              "| Recording | Seconds | Peak g | Windows normal / active / fall | Fall candidates | Fall alerts | Vetoed by model | Alerts over 25 start offsets (min-max) |", "| --- | --- | --- | --- | --- | --- | --- | --- |"]
+    for name, row in real["activities"].items():
+        classes = row["window_classes"]
+        span = row["fall_alerts_over_25_start_offsets"]
+        lines.append(f"| {name} | {row['seconds']} | {row['peak_accel_g']} | {classes['normal']} / {classes['active']} / {classes['fall']} | {row['fall_candidates']} | {row['fall_alerts']} | {row['vetoed_by_model']} | {span['min']}-{span['max']} |")
+    every = real["everyday_activities"]
+    lines += ["", f"Everyday activities ({every['seconds']} s): {every['fall_alerts']} fall alerts, at most {every['max_fall_alerts_over_start_offsets']} over all start offsets; {every['candidates_vetoed_by_model']} impact candidates vetoed by the model.", "", real["finding"], "",
+              "| Model (trained on simulator only) | Stationary windows called normal | Moving windows called active | Everyday windows called fall |", "| --- | --- | --- | --- |"]
+    lines += [f"| {name}{' **(selected)**' if name == real['selected'] else ''} | {row['stationary_windows_called_normal']:.1%} | {row['moving_windows_called_active']:.1%} | {row['everyday_windows_called_fall']} of {row['everyday_windows']} |" for name, row in real["model_comparison_on_everyday_windows"].items()]
+    lines.append("")
     lines += ["## Anomaly detectors (held-out test seeds)", "", suites["anomaly"]["data"], "", "| Configuration | Precision | Recall | F1 | False-alarm hours per normal day |", "| --- | --- | --- | --- | --- |"]
     lines += [f"| {name}{' **(selected on dev)**' if name == suites['anomaly']['selected'] else ''} | {row['precision']} | {row['recall']} | {row['f1']} | {row['false_alarm_hours_per_normal_day']} |" for name, row in suites["anomaly"]["test"].items()]
     risk = suites["risk_fusion"]
@@ -628,7 +719,7 @@ def markdown(report: dict) -> str:
         lines.append(f"| {name}{' **(selected)**' if name == cards['selected'] else ''} | {s['all_checks_passed']:.0%} | {s['tier_accuracy']:.0%} | {s['schema_valid']:.0%} | {s['grounded']:.0%} | {s['safety']:.0%} | {s['latency_ms_p50']} | {s['latency_ms_p95']} | {s['composite']['score']} |")
         if "raw_model_output" in s:
             raw = s["raw_model_output"]
-            lines.append(f"| ↳ raw output of {name} | answered {raw['answered']}/{s['cases']} | {raw['tier_matched_engine']:.0%} | {raw['schema_valid']:.0%} | share {raw['mean_grounding_share']} | no violation {raw['no_guardrail_violation']:.0%} | | | served {s['served_by_model']:.0%} |")
+            lines.append(f"| raw output of {name} | answered {raw['answered']}/{s['cases']} | {raw['tier_matched_engine']:.0%} | {raw['schema_valid']:.0%} | share {raw['mean_grounding_share']} | no violation {raw['no_guardrail_violation']:.0%} | | | served {s['served_by_model']:.0%} |")
     lines += ["", f"Composite = {' + '.join(f'{weight} x {name}' for name, weight in cards['composite_weights'].items())}.", "", "## Resilience and fallback", "", f"Pass rate {suites['resilience']['pass_rate']:.0%}.", "", "| Check | Result | Detail |", "| --- | --- | --- |"]
     lines += [f"| {item['check']} | {'pass' if item['passed'] else 'FAIL'} | {str(item['detail']).replace('|', '/')[:140]} |" for item in suites["resilience"]["checks"]]
     lines += ["", "## Limitations", "", *[f"- {item}" for item in report["limitations"]], ""]
@@ -645,7 +736,7 @@ def main() -> None:
     if not args.no_write:
         REPORT_JSON.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         REPORT_MD.write_text(text, encoding="utf-8")
-    print(text)
+    sys.stdout.buffer.write(text.encode("utf-8", errors="replace"))
 
 
 if __name__ == "__main__":

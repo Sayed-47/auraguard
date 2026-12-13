@@ -32,10 +32,12 @@ try:
     from .state import MAX_LINE_BYTES, PROTOCOLS, Monitor, Store
     from .docs_module import register_docs_routes
     from .care.api import register_care_routes
+    from .sim import SimulatedTransport
 except ImportError:
     from state import MAX_LINE_BYTES, PROTOCOLS, Monitor, Store
     from docs_module import register_docs_routes
     from care.api import register_care_routes
+    from sim import SimulatedTransport
 
 
 HERE = Path(__file__).resolve().parent
@@ -57,6 +59,11 @@ PROJECT_FILES = (
     "server/state.py",
     "server/docs_module.py",
     "server/docs_static/care.js",
+    "server/sim.py",
+    "server/ai/replay.py",
+    "server/test_sim.py",
+    "data/recordings/README.md",
+    "data/recordings/imu_bench_50hz.csv",
     "server/care/__init__.py",
     "server/care/anomaly.py",
     "server/care/api.py",
@@ -171,8 +178,11 @@ class Settings:
     camera: str | None = None  # webcam index ("0") or ESP32-CAM MJPEG URL
     camera_no_motion_seconds: float = 15.0
     docs_config: Path | None = None
+    simulate: bool = False  # no hardware: replay recorded sensor data (server/sim.py)
 
     def __post_init__(self):
+        if self.simulate:
+            self.protocol = "esp32-room-v2"
         if self.protocol not in PROTOCOLS:
             raise ValueError("unsupported device protocol")
 
@@ -288,7 +298,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         monitor = Monitor(store, port=settings.port, protocol=settings.protocol)
         app.state.monitor = monitor
         monitor.on_event = app.state.care.bridge_event
-        app.state.transport = SerialTransport(monitor, settings.port, settings.baud) if settings.port else None
+        if settings.simulate:
+            app.state.transport = app.state.simulation = SimulatedTransport(monitor)
+            app.state.care.device = "auraguard-sim-room"
+        else:
+            app.state.transport = SerialTransport(monitor, settings.port, settings.baud) if settings.port else None
+            app.state.simulation = None
         app.state.ws_clients = 0
         app.state.assistant = None
         app.state.vision = None
@@ -337,6 +352,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             snapshot = dict(snapshot)
             snapshot["vision"] = vision.status()
         snapshot["assistant"] = app.state.assistant is not None
+        simulation = getattr(app.state, "simulation", None)
+        snapshot["simulation"] = simulation.status() if simulation is not None else None
         return snapshot
 
     # docs_url/redoc_url are disabled: /docs belongs to the live documentation module.
@@ -437,7 +454,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/healthz")
     async def health():
-        return {"ok": True, "mode": "live", "protocol": settings.protocol}
+        return {"ok": True, "mode": "simulation" if settings.simulate else "live", "protocol": settings.protocol}
 
     @app.get("/downloads/auraguard-project.zip")
     async def download_project():
@@ -469,7 +486,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     return app
 
 
-app = create_app(Settings(port=os.getenv("AURAGUARD_PORT"), protocol=os.getenv("AURAGUARD_PROTOCOL", "uno-room-v1"), camera=os.getenv("AURAGUARD_CAMERA")))
+app = create_app(Settings(port=os.getenv("AURAGUARD_PORT"), protocol=os.getenv("AURAGUARD_PROTOCOL", "uno-room-v1"), camera=os.getenv("AURAGUARD_CAMERA"), simulate=os.getenv("AURAGUARD_SIMULATE", "").lower() in {"1", "true", "yes"}))
 
 
 def main():
@@ -482,6 +499,7 @@ def main():
     parser.add_argument("--db", type=Path, help="Optional local SQLite path; protocols have separate defaults")
     parser.add_argument("--camera", help="Nursery camera: webcam index (0, 1, ...) or ESP32-CAM MJPEG URL (http://ip/stream)")
     parser.add_argument("--camera-no-motion-seconds", type=float, default=15.0, help="Seconds of still scene before the no-movement camera alert (default: 15)")
+    parser.add_argument("--simulate", action="store_true", help="No hardware: replay the recorded sensor data in data/recordings through the full pipeline")
     parser.add_argument("--list-ports", action="store_true", help="List OS serial ports and exit")
     args = parser.parse_args()
     if args.list_ports:
@@ -495,9 +513,9 @@ def main():
     if args.baud <= 0 or not 1 <= args.http_port <= 65535:
         parser.error("baud must be positive and HTTP port must be between 1 and 65535")
     import uvicorn
-    config = Settings(port=args.port, baud=args.baud, database=args.db, protocol=args.protocol, camera=args.camera, camera_no_motion_seconds=args.camera_no_motion_seconds)
-    print("AuraGuard: LIVE — waiting for hardware")
-    print(f"Protocol: {args.protocol}")
+    config = Settings(port=args.port, baud=args.baud, database=args.db, protocol=args.protocol, camera=args.camera, camera_no_motion_seconds=args.camera_no_motion_seconds, simulate=args.simulate)
+    print("AuraGuard: SIMULATION — replaying recorded sensor data, no hardware attached" if args.simulate else "AuraGuard: LIVE — waiting for hardware")
+    print(f"Protocol: {config.protocol}")
     print("Docs module: /docs (public) and /docs/admin (token in server/data/docs-config.json)")
     if args.protocol == "baby-ble-v5":
         print("Read-only event mode: the room unit must forward exact OK / FALL / CRY lines over USB serial.")

@@ -39,6 +39,7 @@ class CareService:
         self.router = router if router is not None else ModelRouter(on_call=self.store.log_call)
         self.triage = TriageService(Retriever(), self.router, ResponseCache())
         self.infant = os.getenv("AURAGUARD_INFANT_ID", "anon_infant_demo")
+        self.device = "auraguard-room-01"
 
     def ingest(self, event: TelemetryEvent) -> bool:
         return self.store.add_event(event.row())
@@ -52,7 +53,7 @@ class CareService:
             ts = datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00"))
         except (KeyError, ValueError):
             ts = datetime.now(timezone.utc)
-        self.store.add_event({"infant": self.infant, "device": "auraguard-room-01", "ts": ts, "event_type": kind,
+        self.store.add_event({"infant": self.infant, "device": self.device, "ts": ts, "event_type": kind,
                               "ble_link_alive": kind != "LINK_LOST", "system_armed": True if kind in {"FALL", "LINK_LOST"} else None})
 
     def context(self, infant: str, window_hours: int, now: datetime | None = None) -> dict:

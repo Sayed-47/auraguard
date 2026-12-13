@@ -203,7 +203,23 @@ function setupDialog() {
   if (!element.open) element.showModal();
 }
 function mergeEvents(previous,current) {const map = new Map(previous.map(e => [e.id,e])); for (const event of current) map.set(event.id,event); return [...map.values()].sort((a,b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).slice(0,2000);}
+function paintSimulation(sim) {
+  let bar = document.getElementById('simulation-bar');
+  if (!sim || !sim.active) { if (bar) bar.remove(); return; }
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'simulation-bar'; bar.setAttribute('role','status');
+    bar.style.cssText = 'position:sticky;top:0;z-index:50;padding:8px 16px;background:#916322;color:#fffefa;font:600 13px/1.4 Manrope,system-ui,sans-serif;text-align:center';
+    document.body.prepend(bar);
+  }
+  const probs = sim.motion_probs ? Object.entries(sim.motion_probs).sort((a,b) => b[1] - a[1])[0] : null;
+  const detail = sim.phase === 'imu' ? `${sim.activity} recording · |a| ${sim.accel_g} g${probs ? ` · motion model: ${probs[0]} ${Math.round(probs[1] * 100)}%` : ''}`
+    : sim.phase === 'cry' ? `synthetic cry audio · cry model: ${sim.cry_prob === null ? 'n/a' : Math.round(sim.cry_prob * 100) + '%'}`
+    : sim.phase === 'link_loss' ? 'scripted link loss' : 'starting';
+  bar.textContent = `SIMULATION MODE — no hardware attached. Replaying recorded sensor data: ${detail}.`;
+  bar.title = sim.source;
+}
 function receive(raw,initial = false) {
+  paintSimulation(raw && raw.simulation);
   const fresh = ReceiverProfile.normalize(raw);
   const sessionChanged = state.snapshot.receiver.session_started_at && state.snapshot.receiver.session_started_at !== fresh.receiver.session_started_at;
   if (sessionChanged) state.events = [];

@@ -170,6 +170,18 @@ export AURAGUARD_LLM_BUDGET_PER_HOUR=60
 Without these the service runs fully on the deterministic generator and says
 so (`model_id: deterministic-template-v1`).
 
+Roles are free-form names; `fast` is tried first for action cards and every
+other registered model is a fallback before the deterministic generator. The
+committed evaluation ran `gpt-5.4-mini`, `gpt-5.4-nano` and `gpt-4o-mini`:
+the first two had every card pass the guardrails, while `gpt-4o-mini`
+paraphrased too freely and fell back to the deterministic card in about four
+cases out of ten. Recommended setting from that run:
+`AURAGUARD_LLM_MODELS="fast=gpt-5.4-mini,backup=gpt-5.4-nano"`.
+
+A model card costs roughly two to four seconds; the deterministic card takes
+about a millisecond and scored the same on every check, so the demo defaults
+to it and `mode: "auto"` uses the model when one is configured.
+
 ## Privacy and data lifecycle
 
 - Collected: event type, time, peak acceleration, stillness time, audio
@@ -187,10 +199,11 @@ so (`model_id: deterministic-template-v1`).
 ## What is not built
 
 - A cry-cause classifier trained on a real cry corpus (the plan's Model A).
+- Models trained on the real recordings. `data/recordings/` is used only to test the simulator-trained models and to drive simulation mode.
 - PostgreSQL and pgvector; storage is SQLite and retrieval is lexical.
 - Push, SMS or WhatsApp notification.
-- Clinical review of the knowledge base, and any trial with real infants. All
-  evaluation data is simulated.
+- Clinical review of the knowledge base, and any trial with real infants. The
+  only real data is ten short bench recordings of the motion sensor.
 
 ## Run it
 
