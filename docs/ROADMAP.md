@@ -51,6 +51,7 @@ Not done: the classifiers are **not** in the v2.0 sketches (`firmware/esp32_*_v2
 | Second assistant | `server/ai/rag.py` (`/api/ask`) | Still its own HTTP client, not the care router. A question that tries to override the instructions is dropped. A model answer that names a medicine or a diagnosis falls back to the extractive answer. |
 | Agent access | `server/mcp_server.py`, `server/mcp_tools.py` | Receiver status, events, and docs search, plus `get_risk_summary`, `get_action_card`, `get_24h_report`, and `get_eval_summary`. The care tools run the deterministic card on a labelled synthetic scenario. |
 | Notifier | `server/care/notify.py` | Off unless `NOTIFICATIONS_ENABLED` is true. The message is the tier, headline, first step, and disclaimer. The same tier and headline are not repeated for 15 minutes. No real channel is connected. |
+| Continuous integration | `.github/workflows/ci.yml` | Green on branch `fail-safe-cards`, run 49134944215: Python tests, Node tests, the eval smoke run, and a boot check of `/healthz`. `main` picks this up when the branch is merged. |
 
 ### Evaluation (`evals/run_eval.py`)
 
@@ -276,12 +277,11 @@ Each card has: why, files, steps, and "done when". Sizes: S is under a day, M is
 - **Steps:** add one channel the owner has approved. Keep `NOTIFICATIONS_ENABLED` false until that channel is verified.
 - **Done when:** a real message has been received once, on purpose, and the owner has said to leave the flag on.
 
-#### O10. Continuous integration (S)
+#### O10. Merge the green CI branch (S)
 
-- **Why:** the workflow is in the repo. The test job installs `server/requirements-test.txt`, which now includes numpy so the vision tests can run. The boot job still installs only `server/requirements.txt`. The last push of the docs restyle failed because numpy was missing; that failure is what this card is waiting on.
-- **Files:** `.github/workflows/ci.yml`.
-- **Steps:** push and confirm the Python tests, the Node tests, the eval smoke run, and the boot job are green.
-- **Done when:** both jobs are green on GitHub.
+- **Why:** run [49134944215](https://github.com/Sayed-47/auraguard/actions/runs/49134944215) on `fail-safe-cards` passed both jobs. The test job installs numpy with `server/requirements-test.txt`, so the vision tests run. The boot job still installs only `server/requirements.txt`. The earlier failure on `main` (run 49129742087) was the missing numpy import.
+- **Files:** merge `fail-safe-cards` into `main`.
+- **Done when:** the same two jobs are green on `main`.
 
 #### O11. Move storage to PostgreSQL (L)
 
@@ -294,7 +294,7 @@ Each card has: why, files, steps, and "done when". Sizes: S is under a day, M is
 
 ## Suggested order
 
-1. O10 (confirm CI is green), O7 (set the hosted token), A1 (fall recall). The token check and the severity policy are already in the code.
+1. O10 (merge the green branch), O7 (set the hosted token), A1 (fall recall). The token check and the severity policy are already in the code.
 2. O2 (latency by tier in the eval), O3 (whether the repair is worth its tokens). The policy and the one repair are already on. The pipeline trace is in Part 1.
 3. R2 (golden set), then R3 (hybrid) and R5 (semantic grounding). The golden set must come first.
 4. A2, A3, A4. Model work that needs more recordings.
