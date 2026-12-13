@@ -34,6 +34,14 @@ MAX_EVENT_DOCS = 200
 MAX_LLM_CONTEXT_CHARS = 6000
 
 
+def _care_guardrails():
+    try:
+        from server.care.guardrails import output_violations, screen_note
+    except ImportError:
+        from care.guardrails import output_violations, screen_note
+    return screen_note, output_violations
+
+
 def _event_to_doc(event: dict[str, Any]) -> str:
     ack = " acknowledged" if event.get("acknowledged") else ""
     return f"{event.get('timestamp', '')} [{event.get('severity', '')}] {event.get('title', '')} — {event.get('detail', '')}{ack}"
@@ -93,6 +101,15 @@ class GroundedAssistant:
         raise ValueError("unexpected LLM response shape")
 
     def answer(self, question: str, events: list[dict] | None = None, limit: int = 6) -> dict[str, Any]:
+        screen_note, output_violations = _care_guardrails()
+        screened = screen_note(question)
+        if screened["dropped"]:
+            return {
+                "answer": "That question was not answered. It asked the assistant to ignore its instructions.",
+                "citations": [],
+                "model": "guardrail",
+            }
+        question = screened["note"] or question.strip()
         contexts = self.retrieve(question, limit, events)
         if not contexts:
             return {
@@ -112,9 +129,12 @@ class GroundedAssistant:
                 f"Context:\n{context_text}\n\nQuestion: {question.strip()}\nAnswer:"
             )
             try:
-                return {"answer": self._call_llm(prompt), "citations": contexts, "model": self.llm_model}
+                text = self._call_llm(prompt)
             except Exception:
-                pass  # fall through to the extractive answer
+                text = ""
+            if text and not output_violations({"headline": "", "pattern_analysis": text, "caregiver_next_steps": [], "pediatrician_red_flags": []}):
+                return {"answer": text, "citations": contexts, "model": self.llm_model}
+            # A model error, or an answer that names a medicine or a diagnosis, uses the extractive fallback.
 
         top = contexts[0]
         others = ", ".join(f"{c['source']} ({c['heading']})" for c in contexts[1:3])

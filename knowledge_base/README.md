@@ -17,4 +17,7 @@ traceable to a bullet in one of these files.
 
 File format: each file has `## Caregiver steps` and `## Seek medical care if`
 sections whose bullets are the only text the deterministic card generator may
-quote.
+quote. Each bullet is cited as a stable id (`SS-01` for the first step in
+`safe_sleep.md`, and the same pattern for the other files). The id is a
+label for review. It is not a clinician's signature, and `reviewed_by` is
+still empty.

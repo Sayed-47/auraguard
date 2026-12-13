@@ -38,6 +38,18 @@ _HEADING = re.compile(r"^(#{1,4})\s+(.*)$")
 _K1, _B = 1.5, 0.75
 STEP_HEADING = "Caregiver steps"
 FLAG_HEADING = "Seek medical care if"
+# Stable ids for bullets that do not already carry an [XX-00] prefix.
+FILE_CODES = {
+    "safe_sleep.md": "SS",
+    "danger_signs.md": "DS",
+    "crying_soothing.md": "CS",
+    "reflux_feeding.md": "RF",
+    "falls_head_injury.md": "FH",
+    "monitor_alerts.md": "MA",
+    "caregiver_wellbeing.md": "CW",
+    "post_nicu_transition.md": "PN",
+}
+_BULLET_ID = re.compile(r"^\[([A-Z]{2}-\d{2})\]\s*")
 
 
 def load_documents(root: Path | None = None) -> list[dict]:
@@ -68,14 +80,43 @@ def split_sections(text: str) -> list[tuple[str, str]]:
     return sections
 
 
-def bullets(document: dict) -> dict[str, list[str]]:
-    """The only sentences the deterministic card generator may quote."""
-    found = {"steps": [], "red_flags": []}
+def _source_basis(text: str) -> str:
+    for line in text.splitlines():
+        if line.lower().startswith("source basis:"):
+            return line.split(":", 1)[1].strip()
+    return ""
+
+
+def bullet_items(document: dict) -> dict[str, list[dict]]:
+    """Quotable bullets with a stable id. The id is not part of the quoted text."""
+    code = FILE_CODES.get(document["source"], "KB")
+    basis = _source_basis(document["text"])
+    found: dict[str, list[dict]] = {"steps": [], "red_flags": []}
+    counts = {"steps": 0, "red_flags": 0}
     for heading, body in split_sections(document["text"]):
         key = "steps" if heading == STEP_HEADING else "red_flags" if heading == FLAG_HEADING else None
-        if key:
-            found[key] = [line[2:].strip() for line in body.split("\n") if line.startswith("- ")]
+        if key is None:
+            continue
+        items = []
+        for line in body.split("\n"):
+            if not line.startswith("- "):
+                continue
+            text = line[2:].strip()
+            match = _BULLET_ID.match(text)
+            if match:
+                bullet_id, text = match.group(1), text[match.end():]
+            else:
+                counts[key] += 1
+                bullet_id = f"{code}-{counts[key]:02d}"
+            items.append({"id": bullet_id, "text": text, "source": document["source"], "basis": basis})
+        found[key] = items
     return found
+
+
+def bullets(document: dict) -> dict[str, list[str]]:
+    """The only sentences the deterministic card generator may quote."""
+    items = bullet_items(document)
+    return {"steps": [item["text"] for item in items["steps"]], "red_flags": [item["text"] for item in items["red_flags"]]}
 
 
 def chunk_fixed(document: dict) -> list[dict]:

@@ -121,7 +121,9 @@ One case is left failing on purpose: a simulated normal night with a single hour
 | --- | --- |
 | Gateway, dashboard (English and Bangla), event history, CSV export | A cry-cause classifier (hunger, discomfort, pain); the cry model answers "is this a cry" only |
 | On-device cry and motion classifiers with firmware parity checks | Models trained on real data; the recordings are used for testing only |
-| Telemetry API, anomaly detection, risk fusion, retrieval, guardrails, model router, pipeline trace, 24-hour report | PostgreSQL and vector storage; storage is SQLite and runtime retrieval is lexical |
+| Telemetry API, anomaly detection, risk fusion, retrieval, guardrails, model router, pipeline trace, bullet citations, 24-hour report | PostgreSQL and vector storage; storage is SQLite and runtime retrieval is lexical |
+| Bearer token and rate limit when `AURAGUARD_API_TOKEN` is set; daily model budget; CRITICAL and ROUTINE cards skip the model; one repair then the deterministic card | The hosted app stays open until that token is set. Bangla card text, a 100-question eval, hybrid retrieval, and an entailment checker are not built |
+| Dry-run notifier (off unless `NOTIFICATIONS_ENABLED=true`) and read-only synthetic care tools for agents | A real notification channel, background workers, and any measured fall recall. The bench file is not labelled |
 | Evaluation harness with real model runs | Clinical review of the knowledge base; it is the team's paraphrase of public WHO and AAP guidance |
 | Simulation mode on real recordings | Any trial with infants. Apart from two minutes of bench recordings, all evaluation data is simulated |
 | Gateway parser for the v2.0 room unit | Bench testing of the v2.0 dual-ESP32 firmware; it is designed and software-checked only |

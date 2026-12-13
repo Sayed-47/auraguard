@@ -35,7 +35,9 @@ Limits to keep in mind:
   from an infant.
 - The log does not say how each motion was performed or how many falls the
   `FALL_SIMULATION` recording contains, so it cannot be used to compute fall
-  recall.
+  recall. `propose_fall_windows.py` writes
+  `imu_bench_50hz_candidates.json` with `status: automatic_peaks_not_ground_truth`.
+  Those peaks are not labels.
 - In the impact recordings the accelerometer reaches its +/- 8 g limit and
   the gyroscope its +/- 2000 degrees-per-second limit, so peaks are clipped.
 

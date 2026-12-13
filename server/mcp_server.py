@@ -83,6 +83,30 @@ def ask_auraguard(question: str, limit: int = 6) -> dict[str, Any]:
 
 
 @mcp.tool()
+def get_risk_summary(scenario: str = "normal_night") -> dict[str, Any]:
+    """Risk score for a labelled synthetic scenario. This is not a connected infant."""
+    return toolbox().get_risk_summary(scenario)
+
+
+@mcp.tool()
+def get_action_card(scenario: str = "normal_night") -> dict[str, Any]:
+    """Deterministic caregiver card for a labelled synthetic scenario, with bullet citations."""
+    return toolbox().get_action_card(scenario)
+
+
+@mcp.tool()
+def get_24h_report(scenario: str = "normal_night") -> dict[str, Any]:
+    """24-hour handoff report for a labelled synthetic scenario."""
+    return toolbox().get_24h_report(scenario)
+
+
+@mcp.tool()
+def get_eval_summary() -> dict[str, Any]:
+    """Selected evaluation defaults and the report timestamp. Does not rerun the eval."""
+    return toolbox().get_eval_summary()
+
+
+@mcp.tool()
 def acknowledge_alerts() -> dict[str, Any]:
     """Permission-gated: acknowledge active alerts. Requires AURAGUARD_MCP_PERMISSIONS=full
     and a control-capable protocol; otherwise returns a structured error."""

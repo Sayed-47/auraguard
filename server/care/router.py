@@ -8,6 +8,10 @@ Configuration is environment-only; no key is ever stored in the repository:
     AURAGUARD_LLM_MODELS    e.g. "fast=gpt-4o-mini,reasoning=gpt-4.1"
     AURAGUARD_LLM_PRICES    optional "model=in_usd_per_1M/out_usd_per_1M,..."
     AURAGUARD_LLM_BUDGET_PER_HOUR  max model calls per hour (default 60)
+    AURAGUARD_LLM_BUDGET_PER_DAY   max model calls per UTC day (default 200).
+                                   DAILY_LLM_CALL_LIMIT is an alias; 0 disables
+                                   model calls and the caller serves the
+                                   deterministic card.
 
 ``chat_json`` tries the model registered for the requested role, then every
 other registered model. If all fail it raises :class:`RouterError` and the
@@ -20,6 +24,7 @@ from __future__ import annotations
 
 from collections import deque
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 import json
 import os
 import time
@@ -96,6 +101,7 @@ class ModelRouter:
         prices: dict[str, tuple[float, float]] | None = None,
         timeout: float = 30.0,
         budget_per_hour: int | None = None,
+        budget_per_day: int | None = None,
         transport: Callable[[str, dict, dict, float], dict] = http_transport,
         on_call: Callable[[dict], None] | None = None,
     ):
@@ -105,10 +111,18 @@ class ModelRouter:
         self.prices = prices if prices is not None else parse_prices(os.getenv("AURAGUARD_LLM_PRICES", ""))
         self.timeout = timeout
         self.budget_per_hour = budget_per_hour if budget_per_hour is not None else int(os.getenv("AURAGUARD_LLM_BUDGET_PER_HOUR", "60"))
+        if budget_per_day is None:
+            raw = os.getenv("DAILY_LLM_CALL_LIMIT")
+            if raw is None or not raw.strip():
+                raw = os.getenv("AURAGUARD_LLM_BUDGET_PER_DAY", "200")
+            budget_per_day = int(raw)
+        self.budget_per_day = budget_per_day
         self.transport = transport
         self.on_call = on_call
         self.stats: dict[str, ModelStats] = {name: ModelStats() for name in self.models.values()}
         self._recent: deque[float] = deque()
+        self._calls_today = 0
+        self._budget_day = datetime.now(timezone.utc).date()
         self._token_param = "max_completion_tokens"
 
     @property
@@ -126,11 +140,19 @@ class ModelRouter:
             self._recent.popleft()
         return len(self._recent) < self.budget_per_hour
 
+    def _within_day(self) -> bool:
+        today = datetime.now(timezone.utc).date()
+        if today != self._budget_day:
+            self._budget_day = today
+            self._calls_today = 0
+        return self._calls_today < self.budget_per_day
+
     def cost_usd(self, model: str, prompt_tokens: int, completion_tokens: int) -> float | None:
         price = self.prices.get(model)
         return None if price is None else round((prompt_tokens * price[0] + completion_tokens * price[1]) / 1_000_000, 6)
 
-    def _call(self, model: str, system: str, user: str, max_tokens: int) -> dict:
+    def _call(self, model: str, system: str, user: str, max_tokens: int, timeout: float | None = None) -> dict:
+        timeout = self.timeout if timeout is None else timeout
         payload = {
             "model": model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
@@ -139,16 +161,16 @@ class ModelRouter:
         }
         headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}"}
         try:
-            return self.transport(f"{self.base_url}/chat/completions", headers, payload, self.timeout)
+            return self.transport(f"{self.base_url}/chat/completions", headers, payload, timeout)
         except RouterError as exc:
             # Older OpenAI-compatible servers only know max_tokens (and vice versa).
             if self._token_param in str(exc):
                 self._token_param = "max_tokens" if self._token_param == "max_completion_tokens" else "max_completion_tokens"
                 payload = {key: value for key, value in payload.items() if key not in {"max_tokens", "max_completion_tokens"}} | {self._token_param: max_tokens}
-                return self.transport(f"{self.base_url}/chat/completions", headers, payload, self.timeout)
+                return self.transport(f"{self.base_url}/chat/completions", headers, payload, timeout)
             raise
 
-    def chat_json(self, system: str, user: str, role: str = "fast", max_tokens: int = 1200, only: str | None = None) -> dict:
+    def chat_json(self, system: str, user: str, role: str = "fast", max_tokens: int = 1200, only: str | None = None, timeout: float | None = None) -> dict:
         """Return {'text', 'model', 'latency_ms', 'prompt_tokens', 'completion_tokens', 'attempts'}."""
         if not self.available:
             raise RouterError("no model endpoint is configured")
@@ -156,12 +178,15 @@ class ModelRouter:
         for model in ([only] if only else self.order(role)):
             if not self._within_budget():
                 raise RouterError("hourly model-call budget exhausted")
+            if not self._within_day():
+                raise RouterError("daily model-call budget exhausted")
             self._recent.append(time.monotonic())
+            self._calls_today += 1
             stats = self.stats.setdefault(model, ModelStats())
             stats.calls += 1
             started = time.perf_counter()
             try:
-                body = self._call(model, system, user, max_tokens)
+                body = self._call(model, system, user, max_tokens, timeout)
                 text = body["choices"][0]["message"]["content"]
                 if not isinstance(text, str) or not text.strip():
                     raise RouterError("empty completion")
@@ -200,4 +225,6 @@ class ModelRouter:
             "fallback": DETERMINISTIC_MODEL,
             "budget_per_hour": self.budget_per_hour,
             "calls_last_hour": len(self._recent),
+            "budget_per_day": self.budget_per_day,
+            "calls_today": self._calls_today,
         }

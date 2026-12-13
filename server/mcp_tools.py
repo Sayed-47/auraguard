@@ -32,6 +32,10 @@ READONLY_TOOLS = (
     "get_ai_insights",
     "search_auraguard_docs",
     "ask_auraguard",
+    "get_risk_summary",
+    "get_action_card",
+    "get_24h_report",
+    "get_eval_summary",
 )
 CONTROL_TOOLS = ("acknowledge_alerts",)
 
@@ -145,6 +149,59 @@ class ToolBox:
             assistant = GroundedAssistant(docs_root=self._docs_root)
             self._assistant = assistant
         return assistant.answer(question, events=self.monitor.store.events(200), limit=limit)
+
+    def _triage(self):
+        service = getattr(self, "_triage_service", None)
+        if service is None:
+            try:
+                from server.care.triage import TriageService
+            except ImportError:
+                from care.triage import TriageService
+            service = TriageService()
+            self._triage_service = service
+        return service
+
+    def _synthetic(self, scenario: str):
+        try:
+            from server.care import simulate as care_simulate
+            from server.care.triage import build_context
+        except ImportError:
+            from care import simulate as care_simulate
+            from care.triage import build_context
+        if scenario not in care_simulate.SCENARIOS:
+            raise ValueError(f"scenario must be one of: {', '.join(care_simulate.SCENARIOS)}")
+        events, now = care_simulate.generate(scenario, 7)
+        context = build_context(events, now, 24)
+        result = self._triage().generate(context, mode="deterministic")
+        return context, result
+
+    def get_risk_summary(self, scenario: str = "normal_night") -> dict[str, Any]:
+        """Risk score for a labelled synthetic scenario. Not a connected infant."""
+        context, _result = self._synthetic(scenario)
+        return {"synthetic": True, "scenario": scenario, "risk": context["risk"], "note": "Computed from a labelled synthetic scenario, not from a connected infant."}
+
+    def get_action_card(self, scenario: str = "normal_night") -> dict[str, Any]:
+        """Deterministic caregiver card for a labelled synthetic scenario."""
+        _context, result = self._synthetic(scenario)
+        return {"synthetic": True, "scenario": scenario, "model_id": result["model_id"], "card": result["card"], "citations": result["citations"]}
+
+    def get_24h_report(self, scenario: str = "normal_night") -> dict[str, Any]:
+        """24-hour handoff for a labelled synthetic scenario."""
+        try:
+            from server.care.triage import report_24h
+        except ImportError:
+            from care.triage import report_24h
+        context, result = self._synthetic(scenario)
+        report = report_24h("anon_infant_demo", context, result)
+        report["synthetic"] = True
+        report["scenario"] = scenario
+        return report
+
+    def get_eval_summary(self) -> dict[str, Any]:
+        """Selected defaults and timestamp from the committed evaluation report."""
+        path = PROJECT_ROOT / "evals" / "latest_eval_report.json"
+        report = json.loads(path.read_text(encoding="utf-8"))
+        return {"generated_at": report.get("generated_at"), "selected": report.get("selected"), "quick": report.get("quick")}
 
     # ----- permission-gated control tool -----
     def acknowledge_alerts(self) -> dict[str, Any]:

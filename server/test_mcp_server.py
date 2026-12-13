@@ -122,6 +122,22 @@ class ToolTests(unittest.TestCase):
             self.assertTrue(result["ok"])
             self.assertEqual(result["status"], "pending")
 
+    def test_care_tools_use_a_labelled_synthetic_scenario(self):
+        card = self.box.get_action_card("fall_emergency")
+        self.assertTrue(card["synthetic"])
+        self.assertEqual(card["card"]["severity_tier"], "CRITICAL")
+        self.assertTrue(all(item["bullet_id"] for item in card["citations"]))
+        summary = self.box.get_risk_summary("fall_emergency")
+        self.assertEqual(summary["risk"]["severity_tier"], "CRITICAL")
+        self.assertTrue(summary["synthetic"])
+        report = self.box.get_24h_report("normal_night")
+        self.assertTrue(report["synthetic"])
+        self.assertIn("card", report)
+        evaluation = self.box.get_eval_summary()
+        self.assertIn("selected", evaluation)
+        with self.assertRaises(ValueError):
+            self.box.get_action_card("not-a-scenario")
+
     def test_ask_auraguard_tool(self):
         result = self.box.ask_auraguard("was there a fall alert?")
         self.assertIn("answer", result)

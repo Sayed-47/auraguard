@@ -68,6 +68,10 @@
     const right = el("article", "card");
     right.appendChild(list("Why this tier (rule-based)", data.risk.reasons.map((reason) => `${reason.code} (${reason.score}): ${reason.detail}`)));
     right.appendChild(list("Guidance retrieved", data.sources.map((source) => `${source.title} — knowledge_base/${source.source}`)));
+    const cites = (data.citations || []).filter((item) => item.bullet_id);
+    if (cites.length) {
+      right.appendChild(list("Statement sources", cites.map((item) => `${item.bullet_id} · ${item.source}${item.basis ? ` · ${item.basis}` : ""}`)));
+    }
     const guard = data.guardrails;
     const guardLines = [
       `Tier set by: ${guard.tier_source}; disclaimer: ${guard.disclaimer_source}`,
@@ -118,7 +122,7 @@
     const wrap = $("models-live");
     wrap.replaceChildren(
       el("p", "section-note", models.configured
-        ? `A model endpoint is configured on this server. Calls in the last hour: ${models.calls_last_hour} of a budget of ${models.budget_per_hour}.`
+        ? `A model endpoint is configured on this server. Calls in the last hour: ${models.calls_last_hour} of ${models.budget_per_hour}. Today: ${models.calls_today} of ${models.budget_per_day}.`
         : "No language-model endpoint is configured on this server, so every card here is written by the deterministic generator. Nothing on this page is model output unless the card says so."),
       table(["Role", "Model", "Calls", "Failures", "p50 latency", "Tokens in / out"], rows),
       el("p", "section-note", `Runtime choices: retrieval = ${models.retrieval_strategy}, anomaly detector = ${models.anomaly_method}. Response cache: ${models.cache.hits} hits, ${models.cache.misses} misses. Telemetry events stored: ${models.telemetry_events_stored}.`),

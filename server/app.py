@@ -373,6 +373,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/ask")
     async def ask(request: Request):
         try:
+            from .care.access import enforce_rate_limit
+        except ImportError:
+            from care.access import enforce_rate_limit
+        enforce_rate_limit(request)
+        try:
             body = await request.json()
         except Exception:
             raise HTTPException(400, "JSON body required: {\"question\": \"...\"}")

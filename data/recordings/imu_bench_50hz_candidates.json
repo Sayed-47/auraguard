@@ -1,0 +1,92 @@
+{
+  "status": "automatic_peaks_not_ground_truth",
+  "source": "data/recordings/imu_bench_50hz.csv",
+  "note": "Peaks of acceleration magnitude at or above 3.5 g, at least 2 seconds apart. These are not labelled falls. Fall recall is still unknown.",
+  "samples": 5919,
+  "candidates": [
+    {
+      "start_idx": 4078,
+      "impact_idx": 4128,
+      "end_idx": 4203,
+      "activity": "SLIGHT_IMPACT",
+      "peak_g": 8.173
+    },
+    {
+      "start_idx": 4224,
+      "impact_idx": 4274,
+      "end_idx": 4349,
+      "activity": "SLIGHT_IMPACT",
+      "peak_g": 10.061
+    },
+    {
+      "start_idx": 4359,
+      "impact_idx": 4409,
+      "end_idx": 4484,
+      "activity": "SLIGHT_IMPACT",
+      "peak_g": 9.196
+    },
+    {
+      "start_idx": 4479,
+      "impact_idx": 4529,
+      "end_idx": 4604,
+      "activity": "SLIGHT_IMPACT",
+      "peak_g": 11.155
+    },
+    {
+      "start_idx": 4770,
+      "impact_idx": 4820,
+      "end_idx": 4895,
+      "activity": "HARD_IMPACT",
+      "peak_g": 12.134
+    },
+    {
+      "start_idx": 4916,
+      "impact_idx": 4966,
+      "end_idx": 5041,
+      "activity": "HARD_IMPACT",
+      "peak_g": 13.345
+    },
+    {
+      "start_idx": 5063,
+      "impact_idx": 5113,
+      "end_idx": 5188,
+      "activity": "HARD_IMPACT",
+      "peak_g": 13.856
+    },
+    {
+      "start_idx": 5238,
+      "impact_idx": 5288,
+      "end_idx": 5363,
+      "activity": "FALL_SIMULATION",
+      "peak_g": 5.737
+    },
+    {
+      "start_idx": 5392,
+      "impact_idx": 5442,
+      "end_idx": 5517,
+      "activity": "FALL_SIMULATION",
+      "peak_g": 13.363
+    },
+    {
+      "start_idx": 5539,
+      "impact_idx": 5589,
+      "end_idx": 5664,
+      "activity": "FALL_SIMULATION",
+      "peak_g": 10.158
+    },
+    {
+      "start_idx": 5672,
+      "impact_idx": 5722,
+      "end_idx": 5797,
+      "activity": "FALL_SIMULATION",
+      "peak_g": 6.47
+    },
+    {
+      "start_idx": 5825,
+      "impact_idx": 5875,
+      "end_idx": 5918,
+      "activity": "FALL_SIMULATION",
+      "peak_g": 11.464
+    }
+  ]
+}

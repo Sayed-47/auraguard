@@ -202,9 +202,19 @@ to it and `mode: "auto"` uses the model when one is configured.
 - A cry-cause classifier trained on a real cry corpus (the plan's Model A).
 - Models trained on the real recordings. `data/recordings/` is used only to test the simulator-trained models and to drive simulation mode.
 - PostgreSQL and pgvector; storage is SQLite and retrieval is lexical.
-- Push, SMS or WhatsApp notification.
+- Push, SMS, Telegram, or WhatsApp. `server/care/notify.py` can log a
+  headline and the first step, and it is off unless `NOTIFICATIONS_ENABLED`
+  is true. It does not send anywhere.
+- Bangla action-card text. A `language: bn` request is answered in English
+  and says the translation is not in the corpus.
+- A 100-question eval, hybrid BM25 plus embeddings as the default, and a
+  meaning-based entailment check. Retrieval is still the lexical graph strategy.
+- Background workers. Model calls that do run still happen inside the request.
 - Clinical review of the knowledge base, and any trial with real infants. The
-  only real data is ten short bench recordings of the motion sensor.
+  only real data is ten short bench recordings of the motion sensor. Bullet
+  ids such as `SS-01` are stable labels for those unreviewed sentences, not
+  a sign-off. Fall recall is still unknown: `data/recordings/imu_bench_50hz_candidates.json`
+  is an automatic peak list, not a set of fall times.
 
 ## Run it
 

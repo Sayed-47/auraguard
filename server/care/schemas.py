@@ -90,6 +90,7 @@ class TriageRequest(BaseModel):
     window_hours: int = Field(default=24, ge=1, le=72)
     caregiver_note: str | None = Field(default=None, max_length=2000)
     mode: Literal["auto", "deterministic", "llm"] = "auto"
+    language: Literal["en", "bn"] = "en"
 
 
 class SimulateRequest(BaseModel):
@@ -98,3 +99,4 @@ class SimulateRequest(BaseModel):
     seed: int = Field(default=7, ge=0, le=10_000)
     mode: Literal["auto", "deterministic", "llm"] = "deterministic"
     caregiver_note: str | None = Field(default=None, max_length=2000)
+    language: Literal["en", "bn"] = "en"

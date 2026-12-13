@@ -9,11 +9,14 @@ from __future__ import annotations
 
 import unittest
 
-import numpy as np
-
-from server.vision.analyze import MotionAnalyzer
-from server.vision.monitor import VisionMonitor
-from server.vision.stream import ReplaySource
+try:
+    import numpy as np
+    from server.vision.analyze import MotionAnalyzer
+    from server.vision.monitor import VisionMonitor
+    from server.vision.stream import ReplaySource
+except ImportError:
+    np = None
+    MotionAnalyzer = VisionMonitor = ReplaySource = None
 
 W, H = 96, 54
 
@@ -35,6 +38,7 @@ def moving_frames(n: int, step: int = 8, blob_w: int = 0, wrap: bool = False) ->
     return [scene_with_blob(10 + i * step, blob_w) for i in range(n)]
 
 
+@unittest.skipUnless(np is not None, "numpy is not installed; vision tests need the optional camera extra")
 class AnalyzerTests(unittest.TestCase):
     def test_static_scene_settles_to_still(self):
         analyzer = MotionAnalyzer()
@@ -76,6 +80,7 @@ class AnalyzerTests(unittest.TestCase):
             analyzer.update(np.zeros((0, 0), dtype=np.uint8), 0.2)
 
 
+@unittest.skipUnless(np is not None, "numpy is not installed; vision tests need the optional camera extra")
 class MonitorTests(unittest.TestCase):
     def run_monitor(self, frames, **kwargs):
         source = ReplaySource(frames)

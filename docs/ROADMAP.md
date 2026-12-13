@@ -30,11 +30,11 @@ Not done: the classifiers are **not** in the v2.0 sketches (`firmware/esp32_*_v2
 
 | Step | File | What it does today |
 | --- | --- | --- |
-| Ingest | `schemas.py`, `store.py`, `api.py` | Validates and de-duplicates telemetry into SQLite. |
+| Ingest | `schemas.py`, `store.py`, `api.py`, `access.py` | Validates and de-duplicates telemetry into SQLite. When `AURAGUARD_API_TOKEN` is set, a post needs that bearer token. A per-address limit returns 429. With no token set, ingest stays open. |
 | Baseline and anomaly | `anomaly.py` | Hourly features; time-of-day z-score at 3.5 (isolation forest implemented, not used). |
 | Risk fusion | `risk.py` | Rules produce reasons, a 0-100 score and a tier. |
-| Retrieval (RAG) | `kb.py` | BM25 over heading chunks with contextual headers and one-hop graph expansion; returns parent documents. Corpus: 8 files in `knowledge_base/`. |
-| Card writing | `triage.py` | Deterministic generator quotes knowledge-base bullets; or a model writes the card from a compact prompt. |
+| Retrieval (RAG) | `kb.py` | BM25 over heading chunks with contextual headers and one-hop graph expansion; returns parent documents. Corpus: 8 files in `knowledge_base/`. Each quoted bullet has a stable id (`SS-01` and the same pattern). |
+| Card writing | `triage.py`, `prompts/card_v1.txt` | Deterministic generator quotes knowledge-base bullets and cites their ids. In auto mode, CRITICAL and ROUTINE skip the model. WARNING may call a model with a 4 second timeout, then one repair, then the deterministic card. Each card records `prompt_version` and `prompt_hash`. |
 | Guardrails | `guardrails.py` | Input: personal-data redaction, injection detection. Output: schema, fixed tier and disclaimer, no diagnosis/medicine/false reassurance, lexical grounding check. |
 | Tokens | `tokens.py` | Estimator, guidance compression, response cache. |
 | Report | `triage.py` | 24-hour handoff report, JSON and Markdown. |
@@ -43,13 +43,14 @@ Not done: the classifiers are **not** in the v2.0 sketches (`firmware/esp32_*_v2
 
 | Thing | Where | State |
 | --- | --- | --- |
-| Model router | `server/care/router.py` | OpenAI-compatible; tries the `fast` role, then every other model; hourly call budget; logs latency and tokens per call. |
-| Fallback chain | `TriageService.generate` in `triage.py` | model 1, then model 2, then deterministic card. One attempt per model, no repair prompt. |
+| Model router | `server/care/router.py` | OpenAI-compatible; tries the `fast` role, then every other model; hourly and daily call budgets (`AURAGUARD_LLM_BUDGET_PER_HOUR`, `DAILY_LLM_CALL_LIMIT` or `AURAGUARD_LLM_BUDGET_PER_DAY`); logs latency and tokens per call. A spent budget raises before any HTTP call. |
+| Fallback chain | `TriageService.generate` in `triage.py` | Auto mode: CRITICAL and ROUTINE go straight to the deterministic card. WARNING, and an explicit `llm` mode: one model, one repair, then the next model, then the deterministic card. HTTP `auto` and `llm` are forced to the deterministic card unless the bearer token matches. |
 | Pipeline | `build_context` then `generate` in `triage.py` | A fixed sequence of function calls, run synchronously inside the HTTP request. Each response carries a `trace` (`context`, `anomaly`, `risk`, `screen_note`, `retrieve`, then `model_call` / `validate` or `fallback`) and the demo page draws it. No queue. |
 | Live event bridge | `CareService.bridge_event` in `api.py` | Receiver events become telemetry rows. |
 | Simulation mode | `server/sim.py` | Replays the recordings through the fall logic. |
-| Second assistant | `server/ai/rag.py` (`/api/ask`) | Separate question-answering path over docs and events; does **not** use the router or the guardrails above. |
-| Agent access | `server/mcp_server.py`, `server/mcp_tools.py` | Exposes receiver status, events and docs search. Does not expose the ChronicCare layer. |
+| Second assistant | `server/ai/rag.py` (`/api/ask`) | Still its own HTTP client, not the care router. A question that tries to override the instructions is dropped. A model answer that names a medicine or a diagnosis falls back to the extractive answer. |
+| Agent access | `server/mcp_server.py`, `server/mcp_tools.py` | Receiver status, events, and docs search, plus `get_risk_summary`, `get_action_card`, `get_24h_report`, and `get_eval_summary`. The care tools run the deterministic card on a labelled synthetic scenario. |
+| Notifier | `server/care/notify.py` | Off unless `NOTIFICATIONS_ENABLED` is true. The message is the tier, headline, first step, and disclaimer. The same tier and headline are not repeated for 15 minutes. No real channel is connected. |
 
 ### Evaluation (`evals/run_eval.py`)
 
@@ -205,40 +206,40 @@ Each card has: why, files, steps, and "done when". Sizes: S is under a day, M is
 
 #### R6. Show the source of every sentence (S, after R1)
 
-- **Why:** an auditor should be able to click from a card step to the guidance it came from.
-- **Files:** `server/care/triage.py`, `server/care/schemas.py`, `server/docs_static/care.js`.
-- **Steps:** return `citations: [{"statement_index": 0, "bullet_id": "SS-03", "source": "safe_sleep.md"}]` beside the card (do not change the `ActionCard` schema). Fill it exactly for the deterministic card and by best match for model cards. Show the ids on the `/docs` demo.
-- **Done when:** every statement in every golden case has a citation or an explicit "none".
+- **Why:** the card already returns `citations` with `statement_index`, `bullet_id`, `source`, and `basis`. An exact bullet match fills the id. A paraphrase gets `bullet_id: null`. The demo lists the ids. The `ActionCard` schema is unchanged.
+- **Files:** `evals/golden_cases.json`, `evals/run_eval.py`.
+- **Steps:** assert every statement in every golden card case has a citation or an explicit none.
+- **Done when:** the eval report shows that check. Unit tests already require a bullet id on every sentence of the deterministic fall card, and `SS-01` on the first safe-sleep step.
 
 #### R7. One assistant, not two (M)
 
-- **Why:** `/api/ask` (`server/ai/rag.py`) has its own retrieval, its own model call and no guardrails.
-- **Files:** `server/ai/rag.py`, `server/care/router.py`, `server/care/guardrails.py`, `server/test_rag.py`.
-- **Steps:** make `GroundedAssistant` call `ModelRouter.chat_json` instead of its own HTTP code; screen the question with `screen_note`; apply `output_violations` to the answer; keep the extractive answer as the fallback; keep the response shape so existing tests pass; add golden questions for it.
-- **Done when:** one router, one set of guardrails, one call log for both features.
+- **Why:** `/api/ask` now drops a question that tries to override its instructions, and a model answer that names a medicine or a diagnosis falls back to the extractive answer. It still has its own HTTP client and its own call log.
+- **Files:** `server/ai/rag.py`, `server/care/router.py`.
+- **Steps:** make `GroundedAssistant` call `ModelRouter.chat_json` and share the call log. Add golden questions.
+- **Done when:** one router and one call log cover both the cards and `/api/ask`.
 
 #### R8. Bangla cards (M)
 
-- **Why:** the dashboard is bilingual; the cards are English only.
-- **Files:** `knowledge_base/` (add `bn/` translations with the same bullet ids), `server/care/triage.py`, `server/care/schemas.py` (`TriageRequest.language`).
-- **Steps:** translated bullets for the deterministic path; a `language` field in the prompt for the model path; the disclaimer translated and fixed; the grounding check run against the same-language guidance; golden cases in Bangla.
-- **Done when:** the card suite reports English and Bangla separately. Translations need a fluent reviewer.
+- **Why:** the dashboard is bilingual; the cards are English only. `language: bn` is accepted and the response says the translation is not in the corpus. The served sentences and the disclaimer stay English. Do not add unreviewed Bangla clinical steps.
+- **Files:** `knowledge_base/` (add `bn/` translations with the same bullet ids), `server/care/triage.py`.
+- **Steps:** translated bullets for the deterministic path, written by a fluent reviewer; keep the disclaimer fixed; run grounding against the same-language guidance; add Bangla golden cases.
+- **Done when:** the card suite reports English and Bangla separately.
 
 ### O. Orchestration
 
-#### O2. Route by severity (S)
+#### O2. Report latency by tier (S)
 
-- **Why:** a CRITICAL card should never wait three seconds for a model, and a ROUTINE night does not need one.
-- **Files:** `server/care/triage.py` (`generate`), `evals/run_eval.py` (`suite_cards`).
-- **Steps:** add a policy table: CRITICAL returns the deterministic card at once (optionally a model rewrite later, see O4); WARNING uses the model with a 4-second deadline; ROUTINE uses the deterministic card. Make the policy a setting (`AURAGUARD_CARD_POLICY`). Report latency and tokens per tier in the eval.
-- **Done when:** the eval shows p95 latency for CRITICAL equal to the deterministic path.
+- **Why:** the policy is already on. `AURAGUARD_CARD_POLICY=severity` (the default) serves CRITICAL and ROUTINE from the deterministic card and gives WARNING a 4 second model timeout. Set the variable to `always` to call a model for every auto card.
+- **Files:** `evals/run_eval.py` (`suite_cards`).
+- **Steps:** report latency and tokens per tier. Do not change the policy until that column exists.
+- **Done when:** the eval shows p95 latency for CRITICAL equal to the deterministic path. Unit tests already assert that a CRITICAL auto card makes zero model calls.
 
-#### O3. One repair attempt before falling back (S)
+#### O3. Measure whether the repair is worth its tokens (S)
 
-- **Why:** today a model gets one try. Telling it exactly what failed often fixes it, which would rescue cheaper models.
-- **Files:** `server/care/triage.py` (`generate`, `check_model_card`).
-- **Steps:** when a card fails, send one follow-up: the model's own JSON plus the error from `check_model_card` (for example "statement 3 is not supported by GUIDELINES; remove or restate it"). Check the second answer with the same guardrails. Count tokens for both calls. Add to the eval: served-by-model rate and tokens with and without repair, per model.
-- **Done when:** the report shows whether repair is worth its tokens, and it is on by default only if it is.
+- **Why:** a failed card now gets one follow-up that includes `YOUR_PREVIOUS_JSON` and the validator error. The second answer uses the same guardrails. Tokens from both calls are counted. This is on by default.
+- **Files:** `evals/run_eval.py`.
+- **Steps:** add served-by-model rate and tokens with and without the repair, per model. Turn the repair off by default if the extra tokens do not help.
+- **Done when:** the report shows that comparison. Unit tests already cover a repair that fixes a medicine sentence, and a second failure that falls back.
 
 #### O4. Background jobs for model work (M)
 
@@ -254,39 +255,32 @@ Each card has: why, files, steps, and "done when". Sizes: S is under a day, M is
 - **Steps:** a judge model scores each card from 1 to 5 on clarity for a tired parent, specificity to the numbers in the context, and absence of alarmism, with a fixed rubric in the prompt. Use a different model as judge than the one being judged. Have a human score 20 cards and report agreement with the judge. Report the judge score separately; do not hide it inside the composite.
 - **Done when:** the report has a quality column and states the judge-human agreement.
 
-#### O6. Prompt registry (S)
+#### O6. Compare two prompt versions in the eval (S)
 
-- **Why:** the prompt is a constant in code. Changing it silently changes behaviour.
-- **Files:** new `server/care/prompts/card_v1.txt`, `server/care/triage.py` (`SYSTEM_PROMPT`, `PROMPT_VERSION`), `evals/run_eval.py`.
-- **Steps:** move prompts to files named by version; record the prompt version and a hash in every stored report and in the eval report; allow the eval to run two prompt versions side by side.
+- **Why:** the card prompt now lives in `server/care/prompts/card_v1.txt`. Every card stores `prompt_version` (`card-v1`) and a short hash of the text, including the fixed disclaimer line.
+- **Files:** `evals/run_eval.py`.
+- **Steps:** let the eval run two prompt files and write a row for each.
 - **Done when:** adding `card_v2.txt` and running the eval shows v1 and v2 rows.
 
-#### O7. Protect the hosted endpoints (S)
+#### O7. Set the hosted token (S)
 
-- **Why:** the hosted API is public. Anyone can post telemetry or trigger model calls.
-- **Files:** `server/care/api.py`, `server/care/router.py`, `server/app.py`.
-- **Steps:** require an API token (`AURAGUARD_API_TOKEN`) for `POST /api/v1/telemetry` and for `mode` other than `deterministic`; add a per-address rate limit; set `AURAGUARD_LLM_PRICES` and show cost per card and per day on `/api/v1/models`; add a daily budget beside the hourly one.
-- **Done when:** tests cover unauthorised, rate-limited and over-budget requests, and the demo page still works without a token in deterministic mode.
+- **Why:** the checks exist. `POST /api/v1/telemetry` returns 401 when `AURAGUARD_API_TOKEN` is set and the bearer is missing or wrong. A burst returns 429 with `Retry-After`. A daily budget of 0 still returns a full deterministic card. `/api/ask` uses the same per-address limit. The public demo does not send a token, so it cannot call a model.
+- **Files:** the Heroku config, not the repository. Do not commit a token.
+- **Steps:** set `AURAGUARD_API_TOKEN` on the hosted app. Until that variable is set, telemetry ingest on the hosted app stays open. Prices are still optional via `AURAGUARD_LLM_PRICES`.
+- **Done when:** the hosted app rejects a telemetry post that has no bearer token.
 
-#### O8. Give agents the ChronicCare tools (S)
+#### O9. Connect one real notification channel (M)
 
-- **Why:** the MCP server exposes the receiver but not the risk score or cards.
-- **Files:** `server/mcp_tools.py` (`ToolBox`, `tool_manifest`), `server/mcp_server.py`, `server/test_mcp_server.py`.
-- **Steps:** add read-only tools `get_risk_summary`, `get_action_card` (deterministic), `get_24h_report`, `get_eval_summary`. Keep anything that changes state behind the existing permission gate.
-- **Done when:** the tools appear in the manifest and are tested.
-
-#### O9. Notifications with a human in the loop (M)
-
-- **Why:** a WARNING or CRITICAL card reaches nobody who is not looking at the page.
-- **Files:** new `server/care/notify.py`, `server/care/api.py`.
-- **Steps:** a notifier interface with a console implementation and one real channel; send on tier change only, never repeat within 15 minutes for the same reason; the message contains the headline, the first step and the disclaimer, no identifiers; every send is logged. Off by default.
-- **Done when:** tests cover de-duplication and the content rules. Sending real messages needs explicit owner approval.
+- **Why:** the dry-run notifier is tested: off by default, 15-minute dedup, and the message has no profile id. Nothing is delivered to a person who is not looking at the page.
+- **Files:** `server/care/notify.py`.
+- **Steps:** add one channel the owner has approved. Keep `NOTIFICATIONS_ENABLED` false until that channel is verified.
+- **Done when:** a real message has been received once, on purpose, and the owner has said to leave the flag on.
 
 #### O10. Continuous integration (S)
 
-- **Why:** nothing runs the tests automatically, which is how a broken deploy reached the hosted site once.
-- **Files:** `.github/workflows/ci.yml` (the workflow is in the repo; both jobs still need a green run on GitHub before this card is finished).
-- **Steps:** on every push: install `server/requirements-test.txt`, run the Python tests, the Node tests and `python -m evals.run_eval --quick --no-write`. Add a second job that installs **only** `requirements.txt`, starts `uvicorn server.app:app` with `AURAGUARD_SIMULATE=1`, and checks `/healthz`.
+- **Why:** the workflow is in the repo. The test job installs `server/requirements-test.txt`, which now includes numpy so the vision tests can run. The boot job still installs only `server/requirements.txt`. The last push of the docs restyle failed because numpy was missing; that failure is what this card is waiting on.
+- **Files:** `.github/workflows/ci.yml`.
+- **Steps:** push and confirm the Python tests, the Node tests, the eval smoke run, and the boot job are green.
 - **Done when:** both jobs are green on GitHub.
 
 #### O11. Move storage to PostgreSQL (L)
@@ -300,8 +294,8 @@ Each card has: why, files, steps, and "done when". Sizes: S is under a day, M is
 
 ## Suggested order
 
-1. O10 (CI), O7 (protect endpoints), A1 (fall recall). These remove the biggest risks.
-2. O2 (route by tier), O3 (repair). Cheap, visible orchestration gains. The pipeline trace (formerly O1) is already in Part 1.
+1. O10 (confirm CI is green), O7 (set the hosted token), A1 (fall recall). The token check and the severity policy are already in the code.
+2. O2 (latency by tier in the eval), O3 (whether the repair is worth its tokens). The policy and the one repair are already on. The pipeline trace is in Part 1.
 3. R2 (golden set), then R3 (hybrid) and R5 (semantic grounding). The golden set must come first.
 4. A2, A3, A4. Model work that needs more recordings.
 5. R1, R6, R8, O5. Quality and audit work that needs people (clinician, translator, human raters).

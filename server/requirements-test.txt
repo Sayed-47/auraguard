@@ -1,2 +1,4 @@
 -r requirements.txt
 httpx>=0.27,<1
+# Vision unit tests import numpy. The hosted app does not: server/requirements.txt stays free of it.
+numpy>=1.26,<3

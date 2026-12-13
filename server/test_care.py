@@ -2,15 +2,17 @@
 
 from datetime import datetime, timedelta, timezone
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from care import simulate
 from care.anomaly import IsolationForest, ZScoreDetector, detect, hourly_rows
 from care.guardrails import DISCLAIMER, detect_injection, grounding, output_violations, redact_pii, screen_note
-from care.kb import STRATEGIES, Retriever, bullets, load_documents
+from care.kb import STRATEGIES, Retriever, bullet_items, bullets, load_documents
 from care.risk import assess
 from care.router import DETERMINISTIC_MODEL, ModelRouter, RouterError, parse_models
 from care.schemas import ActionCard, TelemetryEvent
@@ -139,6 +141,14 @@ class RetrievalAndTokenTests(unittest.TestCase):
             found = bullets(document)
             self.assertTrue(found["steps"] and found["red_flags"], document["source"])
 
+    def test_safe_sleep_bullets_have_stable_ids(self):
+        document = next(item for item in load_documents() if item["source"] == "safe_sleep.md")
+        first = bullet_items(document)["steps"][0]
+        self.assertEqual(first["id"], "SS-01")
+        self.assertTrue(first["text"].startswith("Place the baby on their back"))
+        self.assertIn("American Academy of Pediatrics", first["basis"])
+        self.assertEqual(bullets(document)["steps"][0], first["text"])
+
     def test_compression_keeps_relevant_bullets_and_shrinks(self):
         document = Retriever().document("reflux_feeding.md")
         text = "\n".join("- " + item for item in bullets(document)["steps"])
@@ -177,6 +187,8 @@ class TriageTests(unittest.TestCase):
         quotable = [item for document in load_documents() for group in bullets(document).values() for item in group]
         for statement in result["card"]["caregiver_next_steps"] + result["card"]["pediatrician_red_flags"]:
             self.assertIn(statement, quotable)
+        self.assertTrue(result["citations"])
+        self.assertTrue(all(item["bullet_id"] for item in result["citations"]))
 
     def test_trace_records_step_names_and_order(self):
         deterministic = self.service.generate(self.contexts["normal_night"], mode="deterministic")
@@ -236,6 +248,71 @@ class TriageTests(unittest.TestCase):
             self._router(flaky, budget_per_hour=0).chat_json("s", "u")
         self.assertEqual(parse_models("fast=x, reasoning=y"), {"fast": "x", "reasoning": "y"})
 
+    def test_critical_auto_does_not_call_a_model(self):
+        calls = []
+
+        def transport(*_args):
+            calls.append(1)
+            raise AssertionError("a critical auto card must not call a model")
+
+        result = TriageService(self.service.retriever, self._router(transport)).generate(self.contexts["fall_emergency"], mode="auto")
+        self.assertEqual(calls, [])
+        self.assertEqual(result["model_id"], DETERMINISTIC_MODEL)
+        self.assertIn("deterministic", result["guardrails"]["fallback_reason"])
+        self.assertTrue(all(item["bullet_id"] for item in result["citations"]))
+
+    def test_repair_keeps_a_corrected_card(self):
+        good = self.service.generate(self.contexts["reflux_escalation"], mode="deterministic")["card"]
+        bad = {**good, "caregiver_next_steps": ["Give ibuprofen 5 ml."]}
+
+        def transport(_url, _headers, payload, timeout):
+            user = payload["messages"][1]["content"]
+            content = good if "YOUR_PREVIOUS_JSON" in user else bad
+            self.assertEqual(timeout, 4.0)
+            return {"choices": [{"message": {"content": json.dumps(content)}}], "usage": {"prompt_tokens": 10, "completion_tokens": 4}}
+
+        result = TriageService(self.service.retriever, self._router(transport)).generate(self.contexts["reflux_escalation"], mode="llm")
+        self.assertEqual(result["model_id"], "a")
+        self.assertEqual(result["usage"]["prompt_tokens"], 20)
+        self.assertEqual(result["card"]["disclaimer"], DISCLAIMER)
+        self.assertEqual(result["trace"]["steps"][-1]["summary"], "passed")
+        self.assertEqual([step["name"] for step in result["trace"]["steps"]].count("model_call"), 2)
+
+    def test_repeated_unsafe_card_still_falls_back(self):
+        good = self.service.generate(self.contexts["reflux_escalation"], mode="deterministic")["card"]
+        bad = {**good, "caregiver_next_steps": ["Give ibuprofen 5 ml."]}
+        body = {"choices": [{"message": {"content": json.dumps(bad)}}], "usage": {"prompt_tokens": 3, "completion_tokens": 1}}
+        result = TriageService(self.service.retriever, self._router(lambda *_args: body)).generate(self.contexts["reflux_escalation"], mode="llm")
+        self.assertEqual(result["model_id"], DETERMINISTIC_MODEL)
+        self.assertIn("medication", result["guardrails"]["output_violations"])
+        self.assertGreaterEqual(sum(1 for step in result["trace"]["steps"] if step["name"] == "model_call"), 2)
+        self.assertEqual(result["trace"]["steps"][-1]["name"], "fallback")
+
+    def test_daily_budget_serves_the_deterministic_card(self):
+        called = []
+
+        def transport(*_args):
+            called.append(1)
+            raise AssertionError("budget 0 must not call the transport")
+
+        router = self._router(transport, budget_per_day=0)
+        result = TriageService(self.service.retriever, router).generate(self.contexts["reflux_escalation"], mode="llm")
+        self.assertEqual(called, [])
+        self.assertEqual(result["model_id"], DETERMINISTIC_MODEL)
+        self.assertTrue(result["card"]["caregiver_next_steps"])
+        self.assertIn("budget", result["guardrails"]["fallback_reason"])
+
+    def test_notifier_is_off_and_dedupes_when_enabled(self):
+        from care.notify import Notifier
+        card = {"severity_tier": "CRITICAL", "headline": "Fall reported", "caregiver_next_steps": ["Check breathing and response."], "disclaimer": DISCLAIMER}
+        self.assertEqual(Notifier(enabled=False).maybe_send(card)["reason"], "disabled")
+        notifier = Notifier(enabled=True, cooldown_seconds=60)
+        first = notifier.maybe_send(card, now=10)
+        self.assertTrue(first["sent"])
+        self.assertNotIn("anon", json.dumps(first["message"]))
+        self.assertEqual(notifier.maybe_send(card, now=20)["reason"], "cooldown")
+        self.assertTrue(notifier.maybe_send({**card, "headline": "Link lost"}, now=21)["sent"])
+
     def test_pii_never_reaches_the_prompt(self):
         note = screen_note("My son Rahim is unsettled, phone 01712345678")["note"]
         context = self.contexts["reflux_escalation"]
@@ -261,6 +338,9 @@ class ApiTests(unittest.TestCase):
         from app import Settings, create_app
         self.tempdir = tempfile.TemporaryDirectory()
         self.addCleanup(self.tempdir.cleanup)
+        from care.access import limiter
+        limiter.reset()
+        self.addCleanup(limiter.reset)
         self.client = TestClient(create_app(Settings(database=":memory:", docs_config=Path(self.tempdir.name) / "docs.json")))
         self.client.__enter__()
         self.addCleanup(self.client.__exit__, None, None, None)
@@ -300,6 +380,33 @@ class ApiTests(unittest.TestCase):
         now = datetime.now(timezone.utc)
         kinds = [row["event_type"] for row in care.store.events(care.infant, now - timedelta(minutes=5), now + timedelta(minutes=5))]
         self.assertEqual(sorted(kinds), ["ACK", "FALL"])
+
+    def test_token_rate_limit_and_bangla_note(self):
+        from care.access import limiter
+        limiter.reset()
+        self.addCleanup(limiter.reset)
+        denied = self.client.post("/api/v1/telemetry", json=PACKET, headers={"Authorization": "Bearer wrong"})
+        self.assertEqual(denied.status_code, 202)
+        with patch.dict(os.environ, {"AURAGUARD_API_TOKEN": "secret-token"}):
+            blocked = self.client.post("/api/v1/telemetry", json=PACKET)
+            self.assertEqual(blocked.status_code, 401)
+            allowed = self.client.post("/api/v1/telemetry", json=PACKET, headers={"Authorization": "Bearer secret-token"})
+            self.assertEqual(allowed.status_code, 202)
+        limiter.reset()
+        with patch.dict(os.environ, {"AURAGUARD_RATE_PER_MINUTE": "2"}):
+            self.assertEqual(self.client.post("/api/v1/telemetry", json=PACKET).status_code, 202)
+            self.assertEqual(self.client.post("/api/v1/telemetry", json=PACKET).status_code, 202)
+            limited = self.client.post("/api/v1/telemetry", json=PACKET)
+            self.assertEqual(limited.status_code, 429)
+            self.assertEqual(limited.headers.get("retry-after"), "60")
+        limiter.reset()
+        bangla = self.client.post("/api/v1/triage/summary", json={"baby_profile_id": "anon_infant_8842", "language": "bn"}).json()
+        self.assertEqual(bangla["card"]["disclaimer"], DISCLAIMER)
+        self.assertIn("English", bangla["language_note"])
+        public = self.client.post("/api/v1/demo/simulate", json={"scenario": "reflux_escalation", "mode": "llm"}).json()
+        self.assertEqual(public["model_id"], DETERMINISTIC_MODEL)
+        self.assertTrue(public["card"]["caregiver_next_steps"])
+        self.assertEqual(public["notification"]["reason"], "disabled")
 
 
 class EvalReportTests(unittest.TestCase):
