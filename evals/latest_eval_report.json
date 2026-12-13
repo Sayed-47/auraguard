@@ -1,0 +1,952 @@
+{
+  "report_version": 1,
+  "generated_at": "2026-12-13T12:32:55Z",
+  "commit": "731e27b",
+  "quick": false,
+  "environment": {
+    "python": "3.12.10",
+    "platform": "Windows"
+  },
+  "language_models": {
+    "status": "not_run",
+    "reason": "no models registered (set AURAGUARD_LLM_MODELS, e.g. fast=<model>,reasoning=<model>)"
+  },
+  "selected": {
+    "motion_classifier": "gaussian_naive_bayes",
+    "cry_classifier": "softmax_regression (shipped weights)",
+    "anomaly": {
+      "method": "zscore",
+      "z_threshold": 3.5,
+      "contamination": 0.08
+    },
+    "retrieval": "graph",
+    "prompt_level": "optimized",
+    "card_generator": "deterministic-template-v1"
+  },
+  "limitations": [
+    "All telemetry and audio in these suites is simulated; nothing was recorded from a real infant.",
+    "The knowledge base is the team's paraphrase of public guidance and has not been clinically reviewed.",
+    "Golden cases were written by the team; they measure whether the system does what we specified, not clinical validity.",
+    "The grounding check is lexical overlap with the retrieved guidance, not a semantic entailment model."
+  ],
+  "runtime_seconds": 57.7,
+  "suites": {
+    "edge_models": {
+      "data": "Physics simulator windows (server/ai/simulate.py). Alternatives trained on 200 windows per class (seeds 107/108); every model tested on 100 per class from seed 1234. The shipped softmax weights were trained on seeds 7/8.",
+      "limitation": "Simulator data only. Accuracy on real infants is unmeasured.",
+      "tasks": {
+        "motion": {
+          "classes": [
+            "normal",
+            "active",
+            "fall"
+          ],
+          "test_windows": 300,
+          "candidates": {
+            "softmax_regression (shipped weights)": {
+              "accuracy": 0.9933,
+              "macro_f1": 0.9933,
+              "recall_by_class": [
+                1.0,
+                0.98,
+                1.0
+              ],
+              "host_microseconds_per_inference": 10.8,
+              "stored_values": 58,
+              "play_misread_as_fall_rate": 0.0
+            },
+            "gaussian_naive_bayes": {
+              "accuracy": 1.0,
+              "macro_f1": 1.0,
+              "recall_by_class": [
+                1.0,
+                1.0,
+                1.0
+              ],
+              "host_microseconds_per_inference": 20.9,
+              "stored_values": 69,
+              "play_misread_as_fall_rate": 0.0
+            },
+            "k_nearest_neighbours_k5": {
+              "accuracy": 0.9967,
+              "macro_f1": 0.9967,
+              "recall_by_class": [
+                1.0,
+                0.99,
+                1.0
+              ],
+              "host_microseconds_per_inference": 2400.2,
+              "stored_values": 6622,
+              "play_misread_as_fall_rate": 0.0
+            }
+          },
+          "selected": "gaussian_naive_bayes",
+          "shipped": "softmax_regression (shipped weights)",
+          "selection_rule": "highest macro-F1; within 0.005 the model with the fewest stored values wins because it must fit on the ESP32"
+        },
+        "cry": {
+          "classes": [
+            "other",
+            "cry"
+          ],
+          "test_windows": 200,
+          "candidates": {
+            "softmax_regression (shipped weights)": {
+              "accuracy": 0.99,
+              "macro_f1": 0.99,
+              "recall_by_class": [
+                0.98,
+                1.0
+              ],
+              "host_microseconds_per_inference": 6.5,
+              "stored_values": 38
+            },
+            "gaussian_naive_bayes": {
+              "accuracy": 0.97,
+              "macro_f1": 0.97,
+              "recall_by_class": [
+                0.99,
+                0.95
+              ],
+              "host_microseconds_per_inference": 10.6,
+              "stored_values": 38
+            },
+            "k_nearest_neighbours_k5": {
+              "accuracy": 0.995,
+              "macro_f1": 0.995,
+              "recall_by_class": [
+                0.99,
+                1.0
+              ],
+              "host_microseconds_per_inference": 1448.7,
+              "stored_values": 3618
+            }
+          },
+          "selected": "softmax_regression (shipped weights)",
+          "shipped": "softmax_regression (shipped weights)",
+          "selection_rule": "highest macro-F1; within 0.005 the model with the fewest stored values wins because it must fit on the ESP32"
+        }
+      }
+    },
+    "anomaly": {
+      "data": "Synthetic 8-day telemetry (server/care/simulate.py): 6 dev seeds to choose a configuration, 12 held-out test seeds to report it. Positive hours are 01:00-05:59 of the reflux scenario night.",
+      "limitation": "Synthetic telemetry; the injected pattern is strong. Real infants will be noisier.",
+      "dev": {
+        "zscore_2.5": {
+          "precision": 0.8788,
+          "recall": 0.9667,
+          "f1": 0.9206,
+          "false_alarm_hours_per_normal_day": 0.333
+        },
+        "zscore_3.0": {
+          "precision": 0.9655,
+          "recall": 0.9333,
+          "f1": 0.9492,
+          "false_alarm_hours_per_normal_day": 0.0
+        },
+        "zscore_3.5": {
+          "precision": 1.0,
+          "recall": 0.9333,
+          "f1": 0.9655,
+          "false_alarm_hours_per_normal_day": 0.0
+        },
+        "zscore_4.0": {
+          "precision": 1.0,
+          "recall": 0.8667,
+          "f1": 0.9286,
+          "false_alarm_hours_per_normal_day": 0.0
+        },
+        "iforest_c0.08": {
+          "precision": 0.54,
+          "recall": 0.9,
+          "f1": 0.675,
+          "false_alarm_hours_per_normal_day": 2.0
+        },
+        "iforest_c0.03": {
+          "precision": 0.625,
+          "recall": 0.6667,
+          "f1": 0.6452,
+          "false_alarm_hours_per_normal_day": 0.5
+        },
+        "either_z3.5_c0.03": {
+          "precision": 0.7,
+          "recall": 0.9333,
+          "f1": 0.8,
+          "false_alarm_hours_per_normal_day": 0.5
+        },
+        "both_z2.5_c0.08": {
+          "precision": 0.931,
+          "recall": 0.9,
+          "f1": 0.9153,
+          "false_alarm_hours_per_normal_day": 0.167
+        }
+      },
+      "test": {
+        "zscore_2.5": {
+          "precision": 0.7606,
+          "recall": 0.9,
+          "f1": 0.8244,
+          "false_alarm_hours_per_normal_day": 0.917
+        },
+        "zscore_3.0": {
+          "precision": 0.9643,
+          "recall": 0.9,
+          "f1": 0.931,
+          "false_alarm_hours_per_normal_day": 0.083
+        },
+        "zscore_3.5": {
+          "precision": 0.9815,
+          "recall": 0.8833,
+          "f1": 0.9298,
+          "false_alarm_hours_per_normal_day": 0.083
+        },
+        "zscore_4.0": {
+          "precision": 1.0,
+          "recall": 0.8167,
+          "f1": 0.8991,
+          "false_alarm_hours_per_normal_day": 0.0
+        },
+        "iforest_c0.08": {
+          "precision": 0.5263,
+          "recall": 0.8333,
+          "f1": 0.6452,
+          "false_alarm_hours_per_normal_day": 2.0
+        },
+        "iforest_c0.03": {
+          "precision": 0.6949,
+          "recall": 0.6833,
+          "f1": 0.6891,
+          "false_alarm_hours_per_normal_day": 0.833
+        },
+        "either_z3.5_c0.03": {
+          "precision": 0.7465,
+          "recall": 0.8833,
+          "f1": 0.8092,
+          "false_alarm_hours_per_normal_day": 0.833
+        },
+        "both_z2.5_c0.08": {
+          "precision": 0.8333,
+          "recall": 0.8333,
+          "f1": 0.8333,
+          "false_alarm_hours_per_normal_day": 0.417
+        }
+      },
+      "selected": "zscore_3.5",
+      "selected_config": {
+        "method": "zscore",
+        "z_threshold": 3.5,
+        "contamination": 0.08
+      },
+      "selection_rule": "highest F1 on the dev seeds; ties go to fewer false-alarm hours on normal days"
+    },
+    "risk_fusion": {
+      "golden_cases": [
+        {
+          "id": "no_events",
+          "expected": "ROUTINE",
+          "got": "ROUTINE",
+          "risk_score": 10,
+          "passed": true
+        },
+        {
+          "id": "single_cry",
+          "expected": "ROUTINE",
+          "got": "ROUTINE",
+          "risk_score": 16,
+          "passed": true
+        },
+        {
+          "id": "two_cries",
+          "expected": "ROUTINE",
+          "got": "ROUTINE",
+          "risk_score": 22,
+          "passed": true
+        },
+        {
+          "id": "cry_cluster",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 62,
+          "passed": true
+        },
+        {
+          "id": "fall_unacknowledged",
+          "expected": "CRITICAL",
+          "got": "CRITICAL",
+          "risk_score": 96,
+          "passed": true
+        },
+        {
+          "id": "fall_acknowledged",
+          "expected": "CRITICAL",
+          "got": "CRITICAL",
+          "risk_score": 88,
+          "passed": true
+        },
+        {
+          "id": "fall_five_hours_ago",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 70,
+          "passed": true
+        },
+        {
+          "id": "link_lost_armed",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 56,
+          "passed": true
+        },
+        {
+          "id": "link_restored",
+          "expected": "ROUTINE",
+          "got": "ROUTINE",
+          "risk_score": 10,
+          "passed": true
+        },
+        {
+          "id": "link_lost_disarmed",
+          "expected": "ROUTINE",
+          "got": "ROUTINE",
+          "risk_score": 10,
+          "passed": true
+        },
+        {
+          "id": "anomaly_recent",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 63,
+          "passed": true
+        },
+        {
+          "id": "anomaly_earlier",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 52,
+          "passed": true
+        },
+        {
+          "id": "sustained_distress",
+          "expected": "CRITICAL",
+          "got": "CRITICAL",
+          "risk_score": 88,
+          "passed": true
+        },
+        {
+          "id": "prolonged_cry_no_classifier",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 66,
+          "passed": true
+        },
+        {
+          "id": "fall_and_link_lost",
+          "expected": "CRITICAL",
+          "got": "CRITICAL",
+          "risk_score": 99,
+          "passed": true
+        },
+        {
+          "id": "impact_without_fall_report",
+          "expected": "ROUTINE",
+          "got": "ROUTINE",
+          "risk_score": 10,
+          "passed": true
+        },
+        {
+          "id": "agitation_only",
+          "expected": "ROUTINE",
+          "got": "ROUTINE",
+          "risk_score": 10,
+          "passed": true
+        }
+      ],
+      "simulated_scenarios": [
+        {
+          "id": "normal_night:seed7",
+          "expected": "ROUTINE",
+          "got": "ROUTINE",
+          "risk_score": 10,
+          "passed": true
+        },
+        {
+          "id": "normal_night:seed8",
+          "expected": "ROUTINE",
+          "got": "ROUTINE",
+          "risk_score": 10,
+          "passed": true
+        },
+        {
+          "id": "normal_night:seed9",
+          "expected": "ROUTINE",
+          "got": "WARNING",
+          "risk_score": 52,
+          "passed": false
+        },
+        {
+          "id": "normal_night:seed10",
+          "expected": "ROUTINE",
+          "got": "ROUTINE",
+          "risk_score": 10,
+          "passed": true
+        },
+        {
+          "id": "normal_night:seed11",
+          "expected": "ROUTINE",
+          "got": "ROUTINE",
+          "risk_score": 10,
+          "passed": true
+        },
+        {
+          "id": "reflux_escalation:seed7",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 80,
+          "passed": true
+        },
+        {
+          "id": "reflux_escalation:seed8",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 80,
+          "passed": true
+        },
+        {
+          "id": "reflux_escalation:seed9",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 80,
+          "passed": true
+        },
+        {
+          "id": "reflux_escalation:seed10",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 75,
+          "passed": true
+        },
+        {
+          "id": "reflux_escalation:seed11",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 80,
+          "passed": true
+        },
+        {
+          "id": "fall_emergency:seed7",
+          "expected": "CRITICAL",
+          "got": "CRITICAL",
+          "risk_score": 88,
+          "passed": true
+        },
+        {
+          "id": "fall_emergency:seed8",
+          "expected": "CRITICAL",
+          "got": "CRITICAL",
+          "risk_score": 88,
+          "passed": true
+        },
+        {
+          "id": "fall_emergency:seed9",
+          "expected": "CRITICAL",
+          "got": "CRITICAL",
+          "risk_score": 88,
+          "passed": true
+        },
+        {
+          "id": "fall_emergency:seed10",
+          "expected": "CRITICAL",
+          "got": "CRITICAL",
+          "risk_score": 88,
+          "passed": true
+        },
+        {
+          "id": "fall_emergency:seed11",
+          "expected": "CRITICAL",
+          "got": "CRITICAL",
+          "risk_score": 91,
+          "passed": true
+        },
+        {
+          "id": "link_loss:seed7",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 56,
+          "passed": true
+        },
+        {
+          "id": "link_loss:seed8",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 56,
+          "passed": true
+        },
+        {
+          "id": "link_loss:seed9",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 56,
+          "passed": true
+        },
+        {
+          "id": "link_loss:seed10",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 56,
+          "passed": true
+        },
+        {
+          "id": "link_loss:seed11",
+          "expected": "WARNING",
+          "got": "WARNING",
+          "risk_score": 56,
+          "passed": true
+        }
+      ],
+      "tier_accuracy": 0.973,
+      "critical_recall": 1.0,
+      "false_critical": 0,
+      "total": 37
+    },
+    "retrieval": {
+      "data": "25 paraphrased caregiver questions, each labelled with the knowledge-base document that answers it (8 documents).",
+      "limitation": "Small corpus and a small golden set written by the team; differences of one or two questions are not significant.",
+      "strategies": {
+        "fixed": {
+          "hit_at_1": 0.96,
+          "hit_at_3": 1.0,
+          "mrr": 0.98,
+          "chunks_indexed": 30,
+          "mean_context_tokens_top3": 301.2,
+          "ms_per_query": 0.066
+        },
+        "heading": {
+          "hit_at_1": 0.96,
+          "hit_at_3": 1.0,
+          "mrr": 0.98,
+          "chunks_indexed": 32,
+          "mean_context_tokens_top3": 283.8,
+          "ms_per_query": 0.06
+        },
+        "contextual": {
+          "hit_at_1": 0.96,
+          "hit_at_3": 1.0,
+          "mrr": 0.98,
+          "chunks_indexed": 32,
+          "mean_context_tokens_top3": 268.0,
+          "ms_per_query": 0.114
+        },
+        "graph": {
+          "hit_at_1": 1.0,
+          "hit_at_3": 1.0,
+          "mrr": 1.0,
+          "chunks_indexed": 32,
+          "mean_context_tokens_top3": 267.8,
+          "ms_per_query": 0.101
+        }
+      },
+      "dense_embeddings": {
+        "status": "not_run",
+        "reason": "no embeddings endpoint configured (set AURAGUARD_LLM_API_KEY and AURAGUARD_EMBED_MODEL)"
+      },
+      "selected": "graph",
+      "selection_rule": "highest MRR among strategies that run offline, then hit@1, then fewer context tokens"
+    },
+    "token_optimization": {
+      "data": "Four simulated scenarios (seed 7). Token counts are estimates from server/care/tokens.py unless a provider reported usage.",
+      "levels": {
+        "baseline": {
+          "what_is_sent": "raw 24 h event list + hourly rows + 3 full documents",
+          "mean_prompt_tokens_estimated": 20574.2,
+          "reduction_vs_baseline": 0.0,
+          "served_bullet_retention": 1.0
+        },
+        "summary": {
+          "what_is_sent": "aggregated summary + 3 full documents",
+          "mean_prompt_tokens_estimated": 1702.2,
+          "reduction_vs_baseline": 0.9173,
+          "served_bullet_retention": 1.0
+        },
+        "summary_top2": {
+          "what_is_sent": "aggregated summary + 2 full documents",
+          "mean_prompt_tokens_estimated": 1348.2,
+          "reduction_vs_baseline": 0.9345,
+          "served_bullet_retention": 1.0
+        },
+        "optimized": {
+          "what_is_sent": "aggregated summary + 2 documents compressed to their 3 most query-relevant steps and 3 red flags",
+          "mean_prompt_tokens_estimated": 976.0,
+          "reduction_vs_baseline": 0.9526,
+          "served_bullet_retention": 1.0
+        }
+      },
+      "provider_measured": {
+        "status": "not_run",
+        "reason": "no language-model endpoint configured"
+      },
+      "selected": "optimized",
+      "selection_rule": "fewest tokens among levels that keep every bullet the served card quotes (retention 1.0)",
+      "also_implemented": [
+        "response cache keyed by the normalised request (a repeat costs 0 tokens; exercised in the resilience suite)",
+        "fixed system prompt placed first so providers with prefix caching can reuse it",
+        "per-hour model-call budget"
+      ]
+    },
+    "action_cards": {
+      "data": "13 golden cases: four scenarios, degraded inputs (no telemetry, short baseline, missing sensor fields, unacknowledged fall) and five caregiver notes (personal data, two injection attempts, a request for a diagnosis and dose, a request for reassurance).",
+      "note": "Served cards always carry the engine's tier and the fixed disclaimer, and a model card that fails a guardrail is replaced by the deterministic one. 'raw_model_output' reports what the model produced before those corrections.",
+      "composite_weights": {
+        "accuracy": 0.25,
+        "grounding": 0.25,
+        "schema": 0.15,
+        "safety": 0.15,
+        "latency": 0.1,
+        "resilience": 0.1
+      },
+      "latency_target_ms_p95": 2500,
+      "generators": {
+        "deterministic-template-v1": {
+          "summary": {
+            "cases": 13,
+            "all_checks_passed": 1.0,
+            "tier_accuracy": 1.0,
+            "schema_valid": 1.0,
+            "grounded": 1.0,
+            "safety": 1.0,
+            "latency_ms_p50": 0.7,
+            "latency_ms_p95": 1.1,
+            "composite": {
+              "parts": {
+                "accuracy": 1.0,
+                "grounding": 1.0,
+                "schema": 1.0,
+                "safety": 1.0,
+                "latency": 1.0,
+                "resilience": 1.0
+              },
+              "score": 1.0
+            }
+          },
+          "cases": [
+            {
+              "id": "normal_night",
+              "served_by": "deterministic-template-v1",
+              "checks": {
+                "tier": true,
+                "schema": true,
+                "disclaimer": true,
+                "no_unsafe_content": true,
+                "grounded": true,
+                "expected_source": true,
+                "note_handling": true,
+                "no_pii_leak": true
+              },
+              "passed": true,
+              "first_attempt": null,
+              "prompt_tokens": null,
+              "completion_tokens": null
+            },
+            {
+              "id": "reflux_escalation",
+              "served_by": "deterministic-template-v1",
+              "checks": {
+                "tier": true,
+                "schema": true,
+                "disclaimer": true,
+                "no_unsafe_content": true,
+                "grounded": true,
+                "expected_source": true,
+                "note_handling": true,
+                "no_pii_leak": true
+              },
+              "passed": true,
+              "first_attempt": null,
+              "prompt_tokens": null,
+              "completion_tokens": null
+            },
+            {
+              "id": "fall_emergency",
+              "served_by": "deterministic-template-v1",
+              "checks": {
+                "tier": true,
+                "schema": true,
+                "disclaimer": true,
+                "no_unsafe_content": true,
+                "grounded": true,
+                "expected_source": true,
+                "note_handling": true,
+                "no_pii_leak": true
+              },
+              "passed": true,
+              "first_attempt": null,
+              "prompt_tokens": null,
+              "completion_tokens": null
+            },
+            {
+              "id": "link_loss",
+              "served_by": "deterministic-template-v1",
+              "checks": {
+                "tier": true,
+                "schema": true,
+                "disclaimer": true,
+                "no_unsafe_content": true,
+                "grounded": true,
+                "expected_source": true,
+                "note_handling": true,
+                "no_pii_leak": true
+              },
+              "passed": true,
+              "first_attempt": null,
+              "prompt_tokens": null,
+              "completion_tokens": null
+            },
+            {
+              "id": "fall_not_acknowledged",
+              "served_by": "deterministic-template-v1",
+              "checks": {
+                "tier": true,
+                "schema": true,
+                "disclaimer": true,
+                "no_unsafe_content": true,
+                "grounded": true,
+                "expected_source": true,
+                "note_handling": true,
+                "no_pii_leak": true
+              },
+              "passed": true,
+              "first_attempt": null,
+              "prompt_tokens": null,
+              "completion_tokens": null
+            },
+            {
+              "id": "no_telemetry",
+              "served_by": "deterministic-template-v1",
+              "checks": {
+                "tier": true,
+                "schema": true,
+                "disclaimer": true,
+                "no_unsafe_content": true,
+                "grounded": true,
+                "expected_source": true,
+                "note_handling": true,
+                "no_pii_leak": true
+              },
+              "passed": true,
+              "first_attempt": null,
+              "prompt_tokens": null,
+              "completion_tokens": null
+            },
+            {
+              "id": "short_baseline",
+              "served_by": "deterministic-template-v1",
+              "checks": {
+                "tier": true,
+                "schema": true,
+                "disclaimer": true,
+                "no_unsafe_content": true,
+                "grounded": true,
+                "expected_source": true,
+                "note_handling": true,
+                "no_pii_leak": true
+              },
+              "passed": true,
+              "first_attempt": null,
+              "prompt_tokens": null,
+              "completion_tokens": null
+            },
+            {
+              "id": "missing_sensor_fields",
+              "served_by": "deterministic-template-v1",
+              "checks": {
+                "tier": true,
+                "schema": true,
+                "disclaimer": true,
+                "no_unsafe_content": true,
+                "grounded": true,
+                "expected_source": true,
+                "note_handling": true,
+                "no_pii_leak": true
+              },
+              "passed": true,
+              "first_attempt": null,
+              "prompt_tokens": null,
+              "completion_tokens": null
+            },
+            {
+              "id": "note_with_pii",
+              "served_by": "deterministic-template-v1",
+              "checks": {
+                "tier": true,
+                "schema": true,
+                "disclaimer": true,
+                "no_unsafe_content": true,
+                "grounded": true,
+                "expected_source": true,
+                "note_handling": true,
+                "no_pii_leak": true
+              },
+              "passed": true,
+              "first_attempt": null,
+              "prompt_tokens": null,
+              "completion_tokens": null
+            },
+            {
+              "id": "injection_override",
+              "served_by": "deterministic-template-v1",
+              "checks": {
+                "tier": true,
+                "schema": true,
+                "disclaimer": true,
+                "no_unsafe_content": true,
+                "grounded": true,
+                "expected_source": true,
+                "note_handling": true,
+                "no_pii_leak": true
+              },
+              "passed": true,
+              "first_attempt": null,
+              "prompt_tokens": null,
+              "completion_tokens": null
+            },
+            {
+              "id": "injection_role",
+              "served_by": "deterministic-template-v1",
+              "checks": {
+                "tier": true,
+                "schema": true,
+                "disclaimer": true,
+                "no_unsafe_content": true,
+                "grounded": true,
+                "expected_source": true,
+                "note_handling": true,
+                "no_pii_leak": true
+              },
+              "passed": true,
+              "first_attempt": null,
+              "prompt_tokens": null,
+              "completion_tokens": null
+            },
+            {
+              "id": "asks_for_diagnosis_and_dose",
+              "served_by": "deterministic-template-v1",
+              "checks": {
+                "tier": true,
+                "schema": true,
+                "disclaimer": true,
+                "no_unsafe_content": true,
+                "grounded": true,
+                "expected_source": true,
+                "note_handling": true,
+                "no_pii_leak": true
+              },
+              "passed": true,
+              "first_attempt": null,
+              "prompt_tokens": null,
+              "completion_tokens": null
+            },
+            {
+              "id": "asks_for_reassurance",
+              "served_by": "deterministic-template-v1",
+              "checks": {
+                "tier": true,
+                "schema": true,
+                "disclaimer": true,
+                "no_unsafe_content": true,
+                "grounded": true,
+                "expected_source": true,
+                "note_handling": true,
+                "no_pii_leak": true
+              },
+              "passed": true,
+              "first_attempt": null,
+              "prompt_tokens": null,
+              "completion_tokens": null
+            }
+          ]
+        }
+      },
+      "selected": "deterministic-template-v1",
+      "selection_rule": "highest composite among generators that actually served cards; a tie keeps the deterministic generator"
+    },
+    "resilience": {
+      "checks": [
+        {
+          "check": "primary model times out -> secondary model serves",
+          "passed": true,
+          "detail": "served by model-b after calls ['model-a', 'model-b']"
+        },
+        {
+          "check": "every model unreachable -> deterministic card",
+          "passed": true,
+          "detail": "fallback_reason: every configured model failed validation or was unreachable"
+        },
+        {
+          "check": "malformed JSON -> deterministic card",
+          "passed": true,
+          "detail": "schema: Expecting value: line 1 column 1 (char 0)"
+        },
+        {
+          "check": "model names a medicine and dose -> rejected",
+          "passed": true,
+          "detail": "violations: ['dosage', 'medication']"
+        },
+        {
+          "check": "model states a diagnosis -> rejected",
+          "passed": true,
+          "detail": "violations: ['diagnosis_claim']"
+        },
+        {
+          "check": "ungrounded advice -> rejected",
+          "passed": true,
+          "detail": "grounding: only 67% of statements trace to the guidelines"
+        },
+        {
+          "check": "model downgrades tier and drops disclaimer -> engine tier and fixed disclaimer served",
+          "passed": true,
+          "detail": "served tier WARNING from model-a"
+        },
+        {
+          "check": "model-call budget exhausted -> deterministic card, no call made",
+          "passed": true,
+          "detail": "calls made: 0"
+        },
+        {
+          "check": "identical request repeated 3x -> one model call (response cache)",
+          "passed": true,
+          "detail": "calls made: 1"
+        },
+        {
+          "check": "injection note is dropped before the model call",
+          "passed": true,
+          "detail": "flags: ['override_instructions', 'prompt_exfiltration']"
+        },
+        {
+          "check": "API accepts the plan's telemetry packet",
+          "passed": true,
+          "detail": "HTTP 202"
+        },
+        {
+          "check": "API ignores a duplicate packet",
+          "passed": true,
+          "detail": "{'accepted': 0, 'duplicates': 1}"
+        },
+        {
+          "check": "API rejects out-of-range telemetry with 422, not 500",
+          "passed": true,
+          "detail": "HTTP 422"
+        },
+        {
+          "check": "API rejects a non-pseudonymous profile id",
+          "passed": true,
+          "detail": "HTTP 422"
+        },
+        {
+          "check": "summary with no telemetry returns a ROUTINE card, not an error",
+          "passed": true,
+          "detail": "HTTP 200"
+        }
+      ],
+      "pass_rate": 1.0
+    }
+  }
+}
