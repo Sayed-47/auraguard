@@ -18,10 +18,10 @@ const ReceiverProfile = (() => {
 
   function normalize(raw) {
     if (raw?.type !== 'snapshot' || raw.mode !== 'live') throw new Error('A live AuraGuard gateway is required.');
-    if (raw.protocol !== 'uno-room-v1' || !raw.receiver || !raw.connection) throw new Error('Start the gateway with --protocol uno-room-v1.');
+    if (!['uno-room-v1', 'esp32-room-v2'].includes(raw.protocol) || !raw.receiver || !raw.connection) throw new Error('Start the gateway with --protocol uno-room-v1 (Uno receiver) or esp32-room-v2 (ESP32 room unit).');
     const r = raw.receiver, c = raw.connection;
     return {
-      type: 'snapshot', mode: 'live', protocol: 'uno-room-v1', timestamp: timestamp(raw.timestamp),
+      type: 'snapshot', mode: 'live', protocol: raw.protocol, timestamp: timestamp(raw.timestamp),
       connection: {
         serial: c.serial === true, bluetooth: c.bluetooth === true,
         status: ['waiting', 'connected', 'stale', 'offline'].includes(c.status) ? c.status : 'waiting',

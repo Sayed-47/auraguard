@@ -1,5 +1,24 @@
 # Firmware
 
+## v2.0: dual ESP32, direct BLE (designed, not bench-tested)
+
+| Sketch | Board | Role |
+| --- | --- | --- |
+| `esp32_baby_unit_v2/esp32_baby_unit_v2.ino` | ESP32 (NodeMCU-32S) | BLE client; MPU6050 on GPIO 21/22, sound sensor on GPIO 34, BOOT as demo fall button |
+| `esp32_room_unit_v2/esp32_room_unit_v2.ino` | Second ESP32 | BLE server `BabyGuardian-Room` (`FFE0`/`FFE1`); LEDs on GPIO 25/26/27, buzzer on GPIO 32, ACK on GPIO 18, ARM on GPIO 19 |
+
+These are the sketches from section 7 of [the v2.0 master specification](../docs/specs/MASTER_SPEC_V2.md), unchanged; that document holds the pin maps, electrical rules, state machines, wiring and the bench checklist. Target core: Arduino-ESP32 3.3.x. They have **not** been compiled against the board core or flashed here, and every item in the specification's bench checklist is still open.
+
+Flash the room unit first, then the baby unit. Read the room unit's USB logs with:
+
+```bash
+python server/app.py --port COM4 --baud 115200 --protocol esp32-room-v2
+```
+
+Wiring diagram: [`docs/hardware/dual-esp32-ble-wiring.png`](../docs/hardware/dual-esp32-ble-wiring.png). Pressing BOOT on the baby unit sounds the real room alarm.
+
+The sections below describe the earlier ESP32 + Arduino Uno hardware, which remains supported.
+
 The lab uses the two supplied sketches below. Both are copied byte-for-byte from the uploads. The gateway reads the room sketch's existing logs; no firmware modification is required for this connection method.
 
 | File | Role |

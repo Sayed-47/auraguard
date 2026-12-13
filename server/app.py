@@ -31,9 +31,11 @@ from typing import Literal
 try:
     from .state import MAX_LINE_BYTES, PROTOCOLS, Monitor, Store
     from .docs_module import register_docs_routes
+    from .care.api import register_care_routes
 except ImportError:
     from state import MAX_LINE_BYTES, PROTOCOLS, Monitor, Store
     from docs_module import register_docs_routes
+    from care.api import register_care_routes
 
 
 HERE = Path(__file__).resolve().parent
@@ -54,6 +56,52 @@ PROJECT_FILES = (
     "server/app.py",
     "server/state.py",
     "server/docs_module.py",
+    "server/docs_static/care.js",
+    "server/care/__init__.py",
+    "server/care/anomaly.py",
+    "server/care/api.py",
+    "server/care/guardrails.py",
+    "server/care/kb.py",
+    "server/care/risk.py",
+    "server/care/router.py",
+    "server/care/schemas.py",
+    "server/care/simulate.py",
+    "server/care/store.py",
+    "server/care/tokens.py",
+    "server/care/triage.py",
+    "server/ai/__init__.py",
+    "server/ai/docs_retrieval.py",
+    "server/ai/features.py",
+    "server/ai/fusion.py",
+    "server/ai/models.py",
+    "server/ai/proximity.py",
+    "server/ai/rag.py",
+    "server/ai/simulate.py",
+    "server/ai/weights/cry.json",
+    "server/ai/weights/motion.json",
+    "server/vision/__init__.py",
+    "server/vision/analyze.py",
+    "server/vision/monitor.py",
+    "server/vision/stream.py",
+    "server/test_care.py",
+    "server/test_room_v2.py",
+    "knowledge_base/README.md",
+    "knowledge_base/caregiver_wellbeing.md",
+    "knowledge_base/crying_soothing.md",
+    "knowledge_base/danger_signs.md",
+    "knowledge_base/falls_head_injury.md",
+    "knowledge_base/monitor_alerts.md",
+    "knowledge_base/post_nicu_transition.md",
+    "knowledge_base/reflux_feeding.md",
+    "knowledge_base/safe_sleep.md",
+    "evals/__init__.py",
+    "evals/golden_cases.json",
+    "evals/run_eval.py",
+    "evals/latest_eval_report.json",
+    "docs/CHRONICCARE.md",
+    "docs/EVALUATION.md",
+    "firmware/esp32_baby_unit_v2/esp32_baby_unit_v2.ino",
+    "firmware/esp32_room_unit_v2/esp32_room_unit_v2.ino",
     "server/docs_static/docs.html",
     "server/docs_static/docs.css",
     "server/docs_static/docs.js",
@@ -239,6 +287,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         store = Store(settings.db_path)
         monitor = Monitor(store, port=settings.port, protocol=settings.protocol)
         app.state.monitor = monitor
+        monitor.on_event = app.state.care.bridge_event
         app.state.transport = SerialTransport(monitor, settings.port, settings.baud) if settings.port else None
         app.state.ws_clients = 0
         app.state.assistant = None
@@ -406,6 +455,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             },
         )
 
+    register_care_routes(app, settings)
     register_docs_routes(app, settings)
 
     # API routes come before the static mount so /api and /ws retain their routes.

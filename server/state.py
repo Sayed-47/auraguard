@@ -27,7 +27,7 @@ MAX_EVENT_ROWS = 2000
 STATES = {"normal", "cry", "fall", "offline"}
 FALL_STAGES = {"monitoring", "impact", "orientation", "stillness", "confirmed"}
 ACTIONS = {"arm", "disarm", "acknowledge"}
-PROTOCOLS = {"uno-room-v1", "baby-ble-v5", "json-v1"}
+PROTOCOLS = {"uno-room-v1", "esp32-room-v2", "baby-ble-v5", "json-v1"}
 RECEIVER_STALE_SECONDS = 5.0
 RECEIVER_BABY_TIMEOUT_SECONDS = 6.0
 ROOM_STATUS = re.compile(r"status \| armed=([01]) baby=(waiting|LOST|linked) lastMsg=([0-9]{1,7})s ago mic=(remote|[0-9]{1,4}) cry=([01])")
@@ -40,6 +40,12 @@ ROOM_LINES = {
     "!!! WANDER - baby near Bluetooth range limit !!!", "wander cleared",
 }
 CRY_BURST_GAP_SECONDS = 3.0
+# esp32-room-v2: USB logs printed by firmware/esp32_room_unit_v2 at 115200 baud.
+ROOM_V2_BANNER = "=== BabyBand Room Unit (ESP32 Direct BLE Server) ==="
+ROOM_V2_LINK_LOST = "[LINK] Lost connection to Baby Unit (>5s without message)."
+ROOM_V2_ACK = "[CTRL] ACK pressed -> clearing/muting alarms and sending BLE Notify ACK."
+ROOM_V2_RX = re.compile(r"\[BLE RX\] ([ -~]{1,31})")
+ROOM_V2_INFO = re.compile(r"\[(BLE|WARN)\] [ -~—]{1,160}")
 
 
 class UnsupportedControlError(RuntimeError):
@@ -213,6 +219,7 @@ class Monitor:
         if protocol not in PROTOCOLS:
             raise ValueError("unsupported device protocol")
         self.protocol = protocol
+        self.on_event = None  # optional observer, e.g. the ChronicCare telemetry bridge
         self.store = store
         self.mode = mode
         self.port = port
@@ -261,14 +268,18 @@ class Monitor:
 
     @property
     def receiver_mode(self) -> bool:
-        return self.protocol == "uno-room-v1"
+        return self.protocol in {"uno-room-v1", "esp32-room-v2"}
+
+    @property
+    def room_v2(self) -> bool:
+        return self.protocol == "esp32-room-v2"
 
     @property
     def hardware_controls(self) -> bool:
         return not self.event_only
 
     def event(self, kind: str, severity: str, title: str, detail: str) -> None:
-        self.store.add_event({
+        event = {
             "id": "evt-" + uuid4().hex,
             "type": kind,
             "severity": severity,
@@ -276,7 +287,10 @@ class Monitor:
             "detail": detail,
             "timestamp": iso(self.clock.now()),
             "acknowledged": False,
-        })
+        }
+        self.store.add_event(event)
+        if self.on_event is not None:
+            self.on_event(event)
 
     def set_serial(self, connected: bool, error: str | None = None) -> None:
         changed = connected != self.serial_connected
@@ -307,7 +321,7 @@ class Monitor:
                     line = line[:-2]
                 elif line.endswith("\n"):
                     line = line[:-1]
-                return self._ingest_room_line(line)
+                return self._ingest_room_v2_line(line) if self.room_v2 else self._ingest_room_line(line)
             if self.event_only:
                 # Accept exactly one framed token. Never treat debug text, ACK,
                 # whitespace, or a legacy JSON packet as wearable liveness.
@@ -326,6 +340,11 @@ class Monitor:
             return False
 
     def receiver_fresh(self) -> bool:
+        if self.room_v2:
+            # The v2 room sketch prints no periodic status and is silent while
+            # the baby unit is unlinked, so an open USB port after at least one
+            # recognized line is the only available liveness signal.
+            return self.serial_connected and self.last_base_mono is not None
         return self.serial_connected and self.last_base_mono is not None and self.clock.monotonic() - self.last_base_mono < RECEIVER_STALE_SECONDS
 
     def receiver_status(self) -> str:
@@ -517,6 +536,79 @@ class Monitor:
             self._receiver_baby_report = "linked"
             self.receiver_link_lost = False
             self.event("connection", "info", "Room link notice", "The room unit reported a Bluetooth connection change; awaiting current status.")
+        self.tick()
+        return True
+
+    def _ingest_room_v2_line(self, line: str) -> bool:
+        rx = ROOM_V2_RX.fullmatch(line)
+        known = line in {ROOM_V2_BANNER, ROOM_V2_LINK_LOST, ROOM_V2_ACK, "[STATE] ARMED", "[STATE] DISARMED",
+                         "[ALARM] FALL latched!", "[INFO] FALL received while DISARMED.", "[CRY] Cleared (timeout)."}
+        if not (rx or known or ROOM_V2_INFO.fullmatch(line)):
+            raise ValueError("unrecognized esp32-room-v2 serial line")
+        self.tick()
+        now_mono = self.clock.monotonic()
+        now = self.clock.now()
+        self.last_base_mono = now_mono
+        self.last_base_at = now
+        self.receiver_last_line = line
+        self._receiver_invalidated = False
+        self.last_error = None
+        self.receiver_mute_known = True  # v2 has no timed mute; ACK mutes per episode
+        self.muted_until = None
+        if line == ROOM_V2_BANNER:
+            # Reboot: every latched flag starts false; [STATE] follows in setup().
+            self.armed = None
+            self.receiver_fall_active = self.receiver_cry_active = self.receiver_link_lost = False
+            self.receiver_wander_active = False
+            self._receiver_baby_report = "waiting"
+            self._receiver_baby_anchor_mono = self._receiver_baby_age_ms = None
+            self.last_wearable_at = None
+            self._v2_disarmed_fall_noted = False
+            self.event("system", "info", "Room unit started", "The ESP32 room unit booted its BLE server; alarm flags start clear.")
+        elif line in {"[STATE] ARMED", "[STATE] DISARMED"}:
+            self.armed = line == "[STATE] ARMED"
+            if not self.armed:
+                self.receiver_fall_active = False
+            elif self.receiver_fall_active is None:
+                self.receiver_fall_active = False
+            self._v2_disarmed_fall_noted = False
+            self.event("system", "info", "Monitoring armed" if self.armed else "Monitoring disarmed", "The room unit reported its ARM state.")
+        elif rx:
+            token = rx.group(1)
+            if token in {"OK", "FALL", "CRY"}:
+                restored = self.receiver_link_lost is True
+                self._room_baby_message(now_mono, now)
+                if restored:
+                    self.event("connection", "info", "Link restored", "The room unit is receiving baby-unit messages again.")
+                if token == "CRY" and self.receiver_cry_active is not True:
+                    self.receiver_cry_active = True
+                    self.receiver_counts["cry_episodes"] += 1
+                    self.last_cry_at = now
+                    self.event("cry", "warning", "Sound alert", "The room unit received CRY from the baby unit.")
+            # Any other payload is followed by the firmware's own [WARN] line.
+        elif line == "[ALARM] FALL latched!":
+            self.armed = True
+            if self.receiver_fall_active is not True:  # FALL is resent every 2 s until ACK
+                self.receiver_fall_active = True
+                self.receiver_counts["fall_reports"] += 1
+                self.last_fall_at = now
+                self.event("fall", "critical", "Fall alert", "The room unit latched its fall alarm after FALL from the baby unit.")
+        elif line == "[INFO] FALL received while DISARMED.":
+            self.armed = False
+            if not getattr(self, "_v2_disarmed_fall_noted", False):
+                self._v2_disarmed_fall_noted = True
+                self.event("fall", "warning", "Fall reported while disarmed", "The baby unit sent FALL but the room unit is disarmed, so no alarm was latched.")
+        elif line == "[CRY] Cleared (timeout).":
+            self.receiver_cry_active = False
+            self.event("cry", "info", "Sound alert ended", "The room unit cleared its sound alert after its CRY-message timeout.")
+        elif line == ROOM_V2_LINK_LOST:
+            self.receiver_link_lost = True
+            self._receiver_baby_report = "LOST"
+            self.event("connection", "warning", "Room unit reports link lost", "No baby message reached the room unit for more than 5 seconds.")
+        elif line == ROOM_V2_ACK:
+            self.receiver_fall_active = False
+            self.receiver_counts["acknowledgments"] += 1
+            self.event("system", "info", "Alarm acknowledged", "Physical ACK cleared the fall alarm, muted the current cry/link-loss episode, and sent ACK to the baby unit.")
         self.tick()
         return True
 
@@ -790,7 +882,7 @@ class Monitor:
                 "bluetooth": fresh,
                 "status": status,
                 "last_seen": iso(self.last_wearable_at) if self.last_wearable_at else None,
-                "base_last_seen": iso(self.last_base_at) if self.last_base_at else None,
+                "base_last_seen": iso(now if self.room_v2 and self.receiver_fresh() else self.last_base_at) if self.last_base_at else None,
                 "wearable_age_ms": self.wearable_age_ms(),
                 "wearable_age_estimated": self.receiver_mode,
                 "transport": "BLE · GATT FFE0 / FFE1" if self.event_only else "Bluetooth Classic · SPP",

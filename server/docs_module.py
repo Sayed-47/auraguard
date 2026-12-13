@@ -46,7 +46,12 @@ MAX_FEATURES = 12
 MAX_TEAM = 12
 
 DOC_LIBRARY = (
-    ("docs/AI.md", "AI layer: models, features, training, verification"),
+    ("docs/CHRONICCARE.md", "ChronicCare layer: data flow, risk rules, RAG, guardrails, token optimisation"),
+    ("docs/EVALUATION.md", "How every AI component is evaluated and what was selected"),
+    ("evals/latest_eval_report.md", "Latest generated evaluation report"),
+    ("docs/AI.md", "On-device AI layer: models, features, training, verification"),
+    ("docs/specs/MASTER_SPEC_V2.md", "Dual-ESP32 direct-BLE master specification (v2.0, designed)"),
+    ("docs/specs/ENTERPRISE_AI_PLAN.md", "Enterprise AI plan, annotated with what is built"),
     ("docs/PROTOCOL.md", "Exact Uno USB protocol and API state rules"),
     ("docs/BABY_BLE_V5.md", "Baby-unit BLE transport and detector behavior"),
     ("docs/LAB_SETUP.md", "Lab setup, expected logs, troubleshooting"),
@@ -61,6 +66,9 @@ TECH_STACK = (
     ("Python gateway", "FastAPI + WebSocket, pySerial, Pydantic validation, SQLite persistence"),
     ("Browser dashboard", "Vanilla JS, self-hosted Manrope, no remote requests"),
     ("AI training pipeline", "Pure-stdlib Python: simulator, features, softmax trainer, host C cross-check"),
+    ("ChronicCare layer", "Telemetry API, time-of-day baseline + anomaly detection, rule-based risk fusion, knowledge-base retrieval, guardrailed action cards"),
+    ("Model router", "OpenAI-compatible endpoints by role with fallback to a deterministic generator; token accounting, response cache, hourly budget"),
+    ("Evaluation harness", "python -m evals.run_eval: compares models, detectors, retrieval strategies and prompt sizes on golden cases and writes the report shown here"),
 )
 
 DEFAULT_PITCH = {
@@ -76,6 +84,9 @@ DEFAULT_PITCH = {
         "Safety-first fusion: one alert state, FALL > SENSOR_FAULT > WANDER > CRY; the proven temporal fall detector can never be silenced by a classifier misfire.",
         "Private by design: inference on the ESP32, a gateway bound to 127.0.0.1, no cloud, no account, no subscription.",
         "Honest telemetry: disconnected hardware shows \u201cunknown\u201d, never a fabricated reading; physical ACK / ARM buttons keep working without the browser.",
+        "ChronicCare risk score: hourly features are compared with the baby\u2019s own 7-day, time-of-day baseline; explainable rules fuse falls, cry patterns, agitation and link loss into a 0\u2013100 score.",
+        "Grounded action cards: every step is quoted from or traced to the caregiver knowledge base; guardrails block diagnoses, medicines, false reassurance, prompt injection and personal data.",
+        "Evaluated, not assumed: one command compares classifiers, anomaly detectors, retrieval strategies and prompt sizes, and the server\u2019s defaults are tested to match the report.",
     ],
     "repo_url": "https://github.com/Sayed-47/auraguard",
     "video_url": "",
@@ -321,7 +332,7 @@ def register_docs_routes(app: FastAPI, settings: Any) -> None:
 
     @app.get("/docs-assets/{name}")
     async def docs_asset(name: str):
-        if name not in {"docs.css", "docs.js", "docs-admin.js"}:
+        if name not in {"docs.css", "docs.js", "docs-admin.js", "care.js"}:
             raise HTTPException(404, "Unknown docs asset.")
         media = "text/css" if name.endswith(".css") else "application/javascript"
         return HTMLResponse(page(name), media_type=media, headers={"Cache-Control": "no-store"})

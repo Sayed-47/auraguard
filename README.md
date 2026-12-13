@@ -63,6 +63,36 @@ An AI firmware pair, [`esp32_baby_unit_ai`](firmware/esp32_baby_unit_ai/) and [`
 
 Models train offline in pure-stdlib Python ([`server/ai`](server/ai/)) and export to the firmware as a C header. See [docs/AI.md](docs/AI.md) for the pipeline, retraining, and verification, including a host-compiled cross-check that proves the firmware math matches the Python reference. Metrics live in [docs/EVALUATION.md](docs/EVALUATION.md).
 
+## ChronicCare layer
+
+A server-side second stage ([`server/care/`](server/care/)) builds a 24-hour picture from the same events: hourly features compared with the baby's own 7-day baseline, an explainable 0-100 risk score, and a caregiver action card whose steps are quoted from or traced to a small knowledge base ([`knowledge_base/`](knowledge_base/README.md)). A model router can hand card writing to any OpenAI-compatible endpoint; input and output guardrails wrap it, and a deterministic generator takes over whenever no model is configured or a model's card fails a check. Every response names the generator that wrote it.
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/demo/simulate -H "Content-Type: application/json" -d '{"scenario":"fall_emergency"}'
+```
+
+Design, API, risk rules, guardrails and token optimisation: [docs/CHRONICCARE.md](docs/CHRONICCARE.md). The scenario telemetry is simulated; the knowledge base has not been clinically reviewed. AuraGuard does not diagnose medical conditions or replace licensed clinical judgment.
+
+## Evaluation
+
+```bash
+python -m evals.run_eval
+```
+
+One command compares the on-device classifiers against two alternatives, eight anomaly-detector configurations, four retrieval strategies, four prompt sizes, every card generator on 13 golden cases, and 15 failure scenarios, then writes [`evals/latest_eval_report.md`](evals/latest_eval_report.md). The server's defaults are tested to match what the report selected. Language-model rows are present only when an endpoint was configured for the run. Method and findings: [docs/EVALUATION.md](docs/EVALUATION.md).
+
+## Hardware v2.0: two ESP32 boards, direct BLE
+
+![Wiring and architecture of the dual-ESP32 direct-BLE design](docs/hardware/dual-esp32-ble-wiring.png)
+
+The v2.0 design replaces the Uno and its Bluetooth module with a second ESP32 acting as the BLE server (`BabyGuardian-Room`, service `FFE0`, characteristic `FFE1`). Sketches: [`firmware/esp32_baby_unit_v2`](firmware/esp32_baby_unit_v2/) and [`firmware/esp32_room_unit_v2`](firmware/esp32_room_unit_v2/). Full specification, pin maps and bench checklist: [docs/specs/MASTER_SPEC_V2.md](docs/specs/MASTER_SPEC_V2.md).
+
+```bash
+python server/app.py --port COM4 --baud 115200 --protocol esp32-room-v2
+```
+
+**Status: designed and cross-checked in software; not yet assembled or bench-tested.** The v2.0 sketches use threshold rules; the on-device classifiers currently exist only in the Uno-era `esp32_baby_unit_ai` sketch. The gateway's `esp32-room-v2` parser is tested against the log lines in the room sketch's source.
+
 ## Camera / vision
 
 An optional third modality watches the nursery: a USB webcam or ESP32-CAM MJPEG stream analyzed on the gateway for activity level (still → calm → active → high) and a **no-movement alert** when the scene stays completely still. Classical frame-differencing only — no cloud vision API, no stored frames. See [docs/VISION.md](docs/VISION.md).
@@ -112,6 +142,14 @@ The receiver clears its sound flag after more than 2.5 seconds without another `
 | `docs/PROTOCOL.md` | Exact Uno USB protocol, API state, and advanced profile appendices. |
 | `docs/BABY_BLE_V5.md` | Supplied baby firmware's transport and detector behavior. |
 | `docs/AI.md` | AI layer: classifiers, features, training, and verification. |
+| `docs/CHRONICCARE.md` | ChronicCare layer: data flow, API, risk rules, retrieval, guardrails, token optimisation. |
+| `docs/EVALUATION.md` | How each AI component is evaluated and what the evaluation changed. |
+| `docs/specs/` | v2.0 hardware master specification and the enterprise AI plan, annotated with build status. |
+| `docs/hardware/dual-esp32-ble-wiring.png` | v2.0 wiring and architecture diagram. |
+| `server/care/` | ChronicCare layer: telemetry API, anomaly detection, risk fusion, retrieval, guardrails, model router. |
+| `knowledge_base/` | Caregiver guidance corpus used for retrieval (not clinically reviewed). |
+| `evals/` | Golden cases, the evaluation harness, and the latest generated report. |
+| `firmware/esp32_baby_unit_v2/`, `firmware/esp32_room_unit_v2/` | v2.0 dual-ESP32 direct-BLE sketches (designed, not bench-tested). |
 | `docs/SCREENSHOTS.md` | Visual tour and instructions for capturing real hardware screenshots. |
 | `docs/screenshots/overview-preview.svg` | Labeled illustration of the disconnected dashboard layout. |
 | `firmware/esp32_baby_unit_ble_v5/esp32_baby_unit_ble_v5.ino` | Unchanged supplied baby sketch. |

@@ -315,3 +315,39 @@ LS1,sequence,uptime_ms,imu_valid,ax_mg,ay_mg,az_mg,gx_tenths_dps,gy_tenths_dps,g
 ```
 
 `LS1` is a protocol identifier. Stage codes 0–4 map to monitoring, impact, orientation, stillness, and confirmed. The Uno converts this frame to the JSON contract above. The Python bridge does not parse this internal CSV. Details and the reverse `RESET` command are in [firmware/README.md](../firmware/README.md).
+
+## Appendix: `esp32-room-v2` (ESP32 room unit, direct BLE)
+
+Selected with `--protocol esp32-room-v2 --baud 115200`. The gateway reads the
+USB log lines printed by `firmware/esp32_room_unit_v2`. It has no outbound
+command path; ACK and ARM stay on the physical buttons.
+
+| Room unit log line | Gateway interpretation |
+| --- | --- |
+| `=== BabyBand Room Unit (ESP32 Direct BLE Server) ===` | Reboot: fall, cry and link-lost flags cleared; armed state unknown until the next `[STATE]` line. |
+| `[STATE] ARMED` / `[STATE] DISARMED` | Armed state. Disarming clears the fall flag, as the firmware does. |
+| `[BLE RX] OK` | Baby heartbeat: link is up; clears link-lost and logs "Link restored" if it was set. |
+| `[BLE RX] CRY` | Baby message. The first one of an episode sets the cry flag and counts one episode. |
+| `[CRY] Cleared (timeout).` | Cry flag cleared. |
+| `[BLE RX] FALL` | Baby message only; the alarm state comes from the next line. |
+| `[ALARM] FALL latched!` | Fall flag set and one fall counted. Repeats while the baby resends `FALL` are not counted again. |
+| `[INFO] FALL received while DISARMED.` | Unit is disarmed; one warning event per disarmed period. |
+| `[LINK] Lost connection to Baby Unit (>5s without message).` | Link-lost flag set. |
+| `[CTRL] ACK pressed -> ...` | Fall flag cleared and one acknowledgment counted. |
+| `[BLE] ...`, `[WARN] ...` | Accepted as receiver activity; no state change. |
+
+Anything else, including the ESP32 boot ROM banner, is counted as an invalid
+line and ignored.
+
+Differences from `uno-room-v1`:
+
+- The v2 sketch prints no periodic status and is silent while the baby unit is
+  unlinked. The gateway therefore treats an open USB port, after at least one
+  recognised line, as the room unit being present. It cannot detect a room
+  unit that has hung with its port still open.
+- If the gateway attaches mid-session, the armed and fall states stay unknown
+  until a `[STATE]`, `[ALARM]` or `[CTRL]` line arrives.
+- ACK mutes the current cry or link-loss episode on the unit; there is no
+  timed mute for the dashboard to count down.
+- This parser was written from the sketch source and is covered by
+  `server/test_room_v2.py`. It has not been run against a physical board.
