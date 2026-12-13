@@ -178,6 +178,30 @@ class TriageTests(unittest.TestCase):
         for statement in result["card"]["caregiver_next_steps"] + result["card"]["pediatrician_red_flags"]:
             self.assertIn(statement, quotable)
 
+    def test_trace_records_step_names_and_order(self):
+        deterministic = self.service.generate(self.contexts["normal_night"], mode="deterministic")
+        self.assertTrue(deterministic["trace"]["id"].startswith("trc-"))
+        self.assertEqual(
+            [step["name"] for step in deterministic["trace"]["steps"]],
+            ["context", "anomaly", "risk", "screen_note", "retrieve", "fallback"],
+        )
+        good = self.service.generate(self.contexts["reflux_escalation"], mode="deterministic")["card"]
+        body = {"choices": [{"message": {"content": json.dumps(good)}}], "usage": {"prompt_tokens": 10, "completion_tokens": 4}}
+        served = TriageService(self.service.retriever, self._router(lambda *a: body)).generate(self.contexts["reflux_escalation"], mode="llm")
+        self.assertEqual(
+            [step["name"] for step in served["trace"]["steps"]],
+            ["context", "anomaly", "risk", "screen_note", "retrieve", "model_call", "validate"],
+        )
+        self.assertEqual(served["trace"]["steps"][-1]["summary"], "passed")
+        bad = {**good, "caregiver_next_steps": ["Give ibuprofen 5 ml."]}
+        refused = {"choices": [{"message": {"content": json.dumps(bad)}}]}
+        fallen = TriageService(self.service.retriever, self._router(lambda *a: refused)).generate(self.contexts["reflux_escalation"], mode="llm")
+        self.assertEqual(fallen["trace"]["steps"][-1]["name"], "fallback")
+        self.assertIn("validate", [step["name"] for step in fallen["trace"]["steps"]])
+        for step in deterministic["trace"]["steps"] + served["trace"]["steps"]:
+            self.assertGreaterEqual(step["ms"], 0)
+            self.assertIsInstance(step["summary"], str)
+
     def _router(self, transport, **kwargs):
         return ModelRouter(api_key="k", base_url="http://fake.invalid/v1", models={"fast": "a", "reasoning": "b"}, transport=transport, **kwargs)
 
@@ -249,11 +273,15 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(summary["model_id"], DETERMINISTIC_MODEL)
         self.assertTrue(summary["report_id"].startswith("rep-"))
         self.assertTrue(summary["insufficient_baseline"])
+        self.assertEqual([step["name"] for step in summary["trace"]["steps"]][:3], ["context", "anomaly", "risk"])
+        stored = self.client.app.state.care.store.reports("anon_infant_8842")
+        self.assertEqual(stored[0]["trace"]["id"], summary["trace"]["id"])
 
     def test_demo_report_models_and_evals(self):
         demo = self.client.post("/api/v1/demo/simulate", json={"scenario": "fall_emergency"}).json()
         self.assertTrue(demo["synthetic"])
         self.assertEqual(demo["card"]["severity_tier"], "CRITICAL")
+        self.assertEqual(demo["trace"]["steps"][-1]["name"], "fallback")
         self.assertIn("# AuraGuard 24-hour", demo["report_markdown"])
         self.assertEqual(self.client.post("/api/v1/demo/simulate", json={"scenario": "nope"}).status_code, 422)
         report = self.client.get("/api/v1/report/24h?format=markdown")

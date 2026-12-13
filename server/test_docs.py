@@ -207,6 +207,39 @@ class LiveDataTests(DocsTestCase):
         paths = {row["path"] for row in payload["docs_library"]}
         self.assertIn("docs/AI.md", paths)
         self.assertIn("docs/PROTOCOL.md", paths)
+        self.assertIn("docs/RAG.md", paths)
+        self.assertIn("docs/VISION.md", paths)
+
+
+class DocsShellTests(DocsTestCase):
+    def test_page_uses_the_dashboard_palette_and_sidebar(self):
+        page = self.client.get("/docs")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("docs-sidebar", page.text)
+        self.assertIn('id="docs-search"', page.text)
+        self.assertIn('id="guide-view"', page.text)
+        css = self.client.get("/docs-assets/docs.css").text
+        self.assertIn("--accent:#1e2f62", css)
+        self.assertIn("--brand-red:#e31637", css)
+        self.assertNotIn("#aa563d", css)
+
+    def test_guide_source_is_allowlisted(self):
+        response = self.client.get("/api/docs/source", params={"path": "docs/CHRONICCARE.md"})
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["path"], "docs/CHRONICCARE.md")
+        self.assertIn("# ChronicCare", body["markdown"])
+        self.assertEqual(self.client.get("/api/docs/source", params={"path": "../server/app.py"}).status_code, 404)
+        self.assertEqual(self.client.get("/api/docs/source", params={"path": "docs/../server/app.py"}).status_code, 404)
+        self.assertEqual(self.client.get("/api/docs/source", params={"path": "server/app.py"}).status_code, 404)
+
+    def test_guide_asset_is_an_image_under_docs(self):
+        ok = self.client.get("/api/docs/asset", params={"path": "docs/hardware/dual-esp32-ble-wiring.png"})
+        self.assertEqual(ok.status_code, 200, ok.text)
+        self.assertEqual(ok.headers["content-type"], "image/png")
+        self.assertEqual(self.client.get("/api/docs/asset", params={"path": "../server/app.py"}).status_code, 404)
+        self.assertEqual(self.client.get("/api/docs/asset", params={"path": "docs/CHRONICCARE.md"}).status_code, 404)
+        self.assertEqual(self.client.get("/api/docs/asset", params={"path": "server/data/care.sqlite3"}).status_code, 404)
 
 
 if __name__ == "__main__":

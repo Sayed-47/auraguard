@@ -15,6 +15,7 @@ from datetime import datetime, timedelta, timezone
 import json
 import time
 from typing import Any, Sequence
+from uuid import uuid4
 
 from pydantic import ValidationError
 
@@ -80,6 +81,39 @@ def _iso(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+class Trace:
+    """Ordered record of one pipeline run: name, milliseconds, short summary."""
+
+    def __init__(self, steps: list[dict] | None = None, trace_id: str | None = None):
+        self.id = trace_id or ("trc-" + uuid4().hex[:12])
+        self.steps = [dict(step) for step in steps] if steps else []
+
+    def step(self, name: str) -> "_TraceStep":
+        return _TraceStep(self, name)
+
+    def snapshot(self) -> dict:
+        return {"id": self.id, "steps": [dict(step) for step in self.steps]}
+
+
+class _TraceStep:
+    def __init__(self, trace: Trace, name: str):
+        self.trace = trace
+        self.name = name
+        self.summary = ""
+        self._started = 0.0
+
+    def __enter__(self) -> "_TraceStep":
+        self._started = time.perf_counter()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self.trace.steps.append({
+            "name": self.name,
+            "ms": round((time.perf_counter() - self._started) * 1000, 2),
+            "summary": self.summary[:160],
+        })
+
+
 def baseline_and_target(events: Sequence[dict], now: datetime, window_hours: int = 24) -> tuple[list[dict], list[dict]]:
     """Hourly feature rows for the baseline days and for the window itself."""
     window_start = now - timedelta(hours=window_hours)
@@ -94,11 +128,19 @@ def baseline_and_target(events: Sequence[dict], now: datetime, window_hours: int
 
 def build_context(events: Sequence[dict], now: datetime, window_hours: int = 24) -> dict:
     """Everything the card and report need, computed without any model."""
-    window_start = now - timedelta(hours=window_hours)
-    window = [event for event in events if window_start <= event["ts"] <= now]
-    baseline, target = baseline_and_target(events, now, window_hours)
-    anomalies = detect(baseline, target)
-    risk = assess(window, anomalies, now)
+    trace = Trace()
+    with trace.step("context") as step:
+        window_start = now - timedelta(hours=window_hours)
+        window = [event for event in events if window_start <= event["ts"] <= now]
+        baseline, target = baseline_and_target(events, now, window_hours)
+        step.summary = f"{len(window)} events in {window_hours}h"
+    with trace.step("anomaly") as step:
+        anomalies = detect(baseline, target)
+        flagged = sum(1 for item in anomalies if item["is_anomalous"])
+        step.summary = f"{flagged} anomalous hour" + ("" if flagged == 1 else "s")
+    with trace.step("risk") as step:
+        risk = assess(window, anomalies, now)
+        step.summary = f"{risk['severity_tier']} {risk['risk_score']}/100"
 
     def total(rows: list[dict], feature: str) -> float:
         return sum(row[feature] for row in rows)
@@ -121,6 +163,7 @@ def build_context(events: Sequence[dict], now: datetime, window_hours: int = 24)
     return {
         "now": now, "window_hours": window_hours, "window_events": window, "hourly": target,
         "anomalies": anomalies, "risk": risk, "stats": stats, "baseline": baseline_stats,
+        "trace_id": trace.id, "trace_steps": trace.snapshot()["steps"],
     }
 
 
@@ -251,9 +294,14 @@ class TriageService:
     # ---- public entry point ---------------------------------------------
     def generate(self, context: dict, caregiver_note: str | None = None, mode: str = "auto", optimization: str = "optimized", role: str = "fast", only_model: str | None = None, use_cache: bool = True) -> dict:
         started = time.perf_counter()
-        screened = screen_note(caregiver_note)
-        query = self.query_for(context)
-        sources = self.retrieve(query, documents=PROMPT_LEVELS[optimization][1])
+        trace = Trace(context.get("trace_steps"), context.get("trace_id"))
+        with trace.step("screen_note") as step:
+            screened = screen_note(caregiver_note)
+            step.summary = "dropped" if screened["dropped"] else ("redacted" if screened["pii"] else "kept")
+        with trace.step("retrieve") as step:
+            query = self.query_for(context)
+            sources = self.retrieve(query, documents=PROMPT_LEVELS[optimization][1])
+            step.summary = ", ".join(source["source"] for source in sources) or "none"
         fallback = self.deterministic_card(context, sources)
         tier = context["risk"]["severity_tier"]
         guardrails: dict[str, Any] = {
@@ -276,20 +324,29 @@ class TriageService:
                 card, model_id = cached["card"], cached["model_id"]
                 guardrails["grounding"] = cached["grounding"]
                 usage["cache_hit"] = True
+                with trace.step("model_call") as step:
+                    step.summary = f"{model_id} cache"
+                with trace.step("validate") as step:
+                    step.summary = "cache hit"
             else:
                 for model in ([only_model] if only_model else self.router.order(role)):
-                    try:
-                        reply = self.router.chat_json(SYSTEM_PROMPT, user, role=role, only=model)
-                    except RouterError as exc:
-                        guardrails["attempts"].append({"model": model, "ok": False, "error": str(exc)[:200]})
-                        if "budget" in str(exc):
-                            break
-                        continue
+                    with trace.step("model_call") as step:
+                        step.summary = model
+                        try:
+                            reply = self.router.chat_json(SYSTEM_PROMPT, user, role=role, only=model)
+                        except RouterError as exc:
+                            step.summary = f"{model}: {exc}"[:160]
+                            guardrails["attempts"].append({"model": model, "ok": False, "error": str(exc)[:200]})
+                            if "budget" in str(exc):
+                                break
+                            continue
                     usage["prompt_tokens"] += reply["prompt_tokens"]
                     usage["completion_tokens"] += reply["completion_tokens"]
                     if reply.get("cost_usd") is not None:
                         usage["cost_usd"] = round((usage["cost_usd"] or 0) + reply["cost_usd"], 6)
-                    outcome = self.check_model_card(reply["text"], tier, guidelines)
+                    with trace.step("validate") as step:
+                        outcome = self.check_model_card(reply["text"], tier, guidelines)
+                        step.summary = "passed" if outcome["card"] is not None else (outcome["error"] or "failed")[:160]
                     guardrails["attempts"].append({
                         "model": model, "ok": outcome["card"] is not None, "latency_ms": reply["latency_ms"],
                         "schema_valid": outcome["schema_valid"], "raw_tier_match": outcome["raw_tier_match"], "raw_disclaimer_ok": outcome["raw_disclaimer_ok"],
@@ -309,11 +366,13 @@ class TriageService:
 
         if model_id == DETERMINISTIC_MODEL:
             guardrails["grounding"] = {"share": 1.0, "grounded": len(card["caregiver_next_steps"]) + len(card["pediatrician_red_flags"]), "total": len(card["caregiver_next_steps"]) + len(card["pediatrician_red_flags"]), "passed": True}
+            with trace.step("fallback") as step:
+                step.summary = guardrails["fallback_reason"] or "deterministic template"
         usage["latency_ms"] = round((time.perf_counter() - started) * 1000, 1)
         return {
             "card": card, "model_id": model_id, "risk": context["risk"], "query": query,
             "sources": [{"source": source["source"], "title": source["title"], "matched_section": source["heading"], "score": source["score"]} for source in sources],
-            "guardrails": guardrails, "usage": usage,
+            "guardrails": guardrails, "usage": usage, "trace": trace.snapshot(),
         }
 
 
@@ -329,6 +388,7 @@ def report_24h(infant: str, context: dict, result: dict) -> dict:
         "card": result["card"],
         "model_id": result["model_id"],
         "sources": result["sources"],
+        "trace": result.get("trace"),
         "window_totals": context["stats"],
         "baseline_for_same_window": context["baseline"],
         "hourly": [

@@ -45,7 +45,7 @@ Not done: the classifiers are **not** in the v2.0 sketches (`firmware/esp32_*_v2
 | --- | --- | --- |
 | Model router | `server/care/router.py` | OpenAI-compatible; tries the `fast` role, then every other model; hourly call budget; logs latency and tokens per call. |
 | Fallback chain | `TriageService.generate` in `triage.py` | model 1, then model 2, then deterministic card. One attempt per model, no repair prompt. |
-| Pipeline | `build_context` then `generate` in `triage.py` | A fixed sequence of function calls, run synchronously inside the HTTP request. No step trace, no queue. |
+| Pipeline | `build_context` then `generate` in `triage.py` | A fixed sequence of function calls, run synchronously inside the HTTP request. Each response carries a `trace` (`context`, `anomaly`, `risk`, `screen_note`, `retrieve`, then `model_call` / `validate` or `fallback`) and the demo page draws it. No queue. |
 | Live event bridge | `CareService.bridge_event` in `api.py` | Receiver events become telemetry rows. |
 | Simulation mode | `server/sim.py` | Replays the recordings through the fall logic. |
 | Second assistant | `server/ai/rag.py` (`/api/ask`) | Separate question-answering path over docs and events; does **not** use the router or the guardrails above. |
@@ -226,17 +226,6 @@ Each card has: why, files, steps, and "done when". Sizes: S is under a day, M is
 
 ### O. Orchestration
 
-#### O1. A visible pipeline with a trace (S)
-
-- **Why:** the pipeline is a hidden sequence of calls. Judges and debuggers want to see each step, its time and its result.
-- **Files:** `server/care/triage.py`, `server/care/api.py`, `server/care/store.py`, `server/docs_static/care.js`.
-- **Steps:**
-  1. Create a small `Trace` helper: `with trace.step("retrieve"): ...` records name, milliseconds, and a short result summary.
-  2. Wrap the steps: `context`, `anomaly`, `risk`, `screen_note`, `retrieve`, each `model_call`, `validate`, `fallback`.
-  3. Return `trace: {"id": "...", "steps": [...]}` in the summary and demo responses, and store it with the report.
-  4. Draw the steps on the `/docs` demo.
-- **Done when:** every response carries a trace, and a test checks the step names and order for the deterministic and the model path.
-
 #### O2. Route by severity (S)
 
 - **Why:** a CRITICAL card should never wait three seconds for a model, and a ROUTINE night does not need one.
@@ -296,7 +285,7 @@ Each card has: why, files, steps, and "done when". Sizes: S is under a day, M is
 #### O10. Continuous integration (S)
 
 - **Why:** nothing runs the tests automatically, which is how a broken deploy reached the hosted site once.
-- **Files:** new `.github/workflows/ci.yml`.
+- **Files:** `.github/workflows/ci.yml` (the workflow is in the repo; both jobs still need a green run on GitHub before this card is finished).
 - **Steps:** on every push: install `server/requirements-test.txt`, run the Python tests, the Node tests and `python -m evals.run_eval --quick --no-write`. Add a second job that installs **only** `requirements.txt`, starts `uvicorn server.app:app` with `AURAGUARD_SIMULATE=1`, and checks `/healthz`.
 - **Done when:** both jobs are green on GitHub.
 
@@ -312,7 +301,7 @@ Each card has: why, files, steps, and "done when". Sizes: S is under a day, M is
 ## Suggested order
 
 1. O10 (CI), O7 (protect endpoints), A1 (fall recall). These remove the biggest risks.
-2. O1 (trace), O2 (route by tier), O3 (repair). Cheap, visible orchestration gains.
+2. O2 (route by tier), O3 (repair). Cheap, visible orchestration gains. The pipeline trace (formerly O1) is already in Part 1.
 3. R2 (golden set), then R3 (hybrid) and R5 (semantic grounding). The golden set must come first.
 4. A2, A3, A4. Model work that needs more recordings.
 5. R1, R6, R8, O5. Quality and audit work that needs people (clinician, translator, human raters).

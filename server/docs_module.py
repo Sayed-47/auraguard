@@ -56,6 +56,8 @@ DOC_LIBRARY = (
     ("docs/PROTOCOL.md", "Exact Uno USB protocol and API state rules"),
     ("docs/BABY_BLE_V5.md", "Baby-unit BLE transport and detector behavior"),
     ("docs/LAB_SETUP.md", "Lab setup, expected logs, troubleshooting"),
+    ("docs/VISION.md", "Optional nursery camera and the no-movement alert"),
+    ("docs/RAG.md", "Grounded question answering over the docs and the event history"),
     ("docs/pitch/PITCH.md", "Three-point pitch narrative"),
     ("docs/pitch/DATA_LIFECYCLE.md", "Data lifecycle submission answers"),
     ("README.md", "Project overview and run guide"),
@@ -357,6 +359,42 @@ def register_docs_routes(app: FastAPI, settings: Any) -> None:
     async def docs_live(request: Request):
         require_visible(request)
         return live_payload(app, settings)
+
+    @app.get("/api/docs/source")
+    async def docs_source(request: Request, path: str = ""):
+        """Markdown for one allowlisted guide. Paths outside the library 404."""
+        require_visible(request)
+        allowed = {item[0]: item[1] for item in DOC_LIBRARY}
+        key = path.replace("\\", "/").strip().lstrip("/")
+        if key not in allowed:
+            raise HTTPException(404, "That document is not in the docs library.")
+        file = (HERE.parent / key).resolve()
+        if not file.is_relative_to(HERE.parent.resolve()) or not file.is_file():
+            raise HTTPException(404, "Document file is missing.")
+        return {"path": key, "title": allowed[key], "markdown": file.read_text(encoding="utf-8")}
+
+    @app.get("/api/docs/asset")
+    async def docs_asset_file(request: Request, path: str = ""):
+        """Images referenced by the guides. Only image files under docs/ or knowledge_base/."""
+        require_visible(request)
+        key = path.replace("\\", "/").strip().lstrip("/")
+        suffix = Path(key).suffix.lower()
+        parts = key.split("/")
+        if (
+            not key
+            or ".." in parts
+            or not key.startswith(("docs/", "knowledge_base/"))
+            or suffix not in {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"}
+        ):
+            raise HTTPException(404, "Unknown asset.")
+        file = (HERE.parent / key).resolve()
+        if not file.is_relative_to(HERE.parent.resolve()) or not file.is_file():
+            raise HTTPException(404, "Asset is missing.")
+        media = {
+            ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+            ".gif": "image/gif", ".webp": "image/webp", ".svg": "image/svg+xml",
+        }[suffix]
+        return FileResponse(file, media_type=media)
 
     @app.get("/api/docs/pitch-video")
     async def docs_pitch_video(request: Request):

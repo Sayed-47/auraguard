@@ -121,7 +121,7 @@ One case is left failing on purpose: a simulated normal night with a single hour
 | --- | --- |
 | Gateway, dashboard (English and Bangla), event history, CSV export | A cry-cause classifier (hunger, discomfort, pain); the cry model answers "is this a cry" only |
 | On-device cry and motion classifiers with firmware parity checks | Models trained on real data; the recordings are used for testing only |
-| Telemetry API, anomaly detection, risk fusion, retrieval, guardrails, model router, 24-hour report | PostgreSQL and vector storage; storage is SQLite and runtime retrieval is lexical |
+| Telemetry API, anomaly detection, risk fusion, retrieval, guardrails, model router, pipeline trace, 24-hour report | PostgreSQL and vector storage; storage is SQLite and runtime retrieval is lexical |
 | Evaluation harness with real model runs | Clinical review of the knowledge base; it is the team's paraphrase of public WHO and AAP guidance |
 | Simulation mode on real recordings | Any trial with infants. Apart from two minutes of bench recordings, all evaluation data is simulated |
 | Gateway parser for the v2.0 room unit | Bench testing of the v2.0 dual-ESP32 firmware; it is designed and software-checked only |

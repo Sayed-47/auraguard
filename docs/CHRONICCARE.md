@@ -12,7 +12,8 @@ whose every step comes from a small knowledge base.
 Code: [`server/care/`](../server/care/). Evaluation: [EVALUATION.md](EVALUATION.md)
 and the generated [`evals/latest_eval_report.md`](../evals/latest_eval_report.md).
 The live `/docs` page has a button that runs each scenario through this
-pipeline.
+pipeline and draws the step trace (name, milliseconds, and a one-line result)
+returned as `trace` on the summary and demo responses.
 
 ## Data flow
 

@@ -81,6 +81,18 @@
     right.appendChild(list("Guardrails", guardLines));
     columns.append(left, right);
     out.appendChild(columns);
+    if (data.trace && Array.isArray(data.trace.steps) && data.trace.steps.length) {
+      out.appendChild(el("h3", "subhead", "Pipeline trace"));
+      const flow = el("div", "flow care-trace");
+      data.trace.steps.forEach((step, index) => {
+        if (index) flow.appendChild(Object.assign(el("span", "flow-arrow"), { "aria-hidden": "true" }));
+        const node = el("div", "flow-node");
+        node.dataset.state = step.name === "fallback" ? "warn" : "up";
+        node.append(el("span", "flow-title", step.name), el("span", "flow-detail", `${step.ms} ms · ${step.summary || ""}`));
+        flow.appendChild(node);
+      });
+      out.appendChild(flow);
+    }
     out.appendChild(el("p", "care-disclaimer", card.disclaimer));
   }
 

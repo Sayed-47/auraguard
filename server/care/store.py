@@ -43,7 +43,8 @@ CREATE TABLE IF NOT EXISTS triage_reports (
     card TEXT NOT NULL,
     sources TEXT NOT NULL,
     guardrails TEXT NOT NULL,
-    usage TEXT NOT NULL
+    usage TEXT NOT NULL,
+    trace TEXT NOT NULL DEFAULT '{}'
 );
 CREATE TABLE IF NOT EXISTS model_calls (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -79,6 +80,10 @@ class CareStore:
         self._lock = threading.Lock()
         with self._lock:
             self._db.executescript(SCHEMA)
+            columns = {row[1] for row in self._db.execute("PRAGMA table_info(triage_reports)")}
+            if "trace" not in columns:
+                self._db.execute("ALTER TABLE triage_reports ADD COLUMN trace TEXT NOT NULL DEFAULT '{}'")
+            self._db.commit()
 
     def add_event(self, row: dict) -> bool:
         """Insert one validated event; a duplicate (same infant/device/time/type) is ignored."""
@@ -120,9 +125,9 @@ class CareStore:
         report_id = "rep-" + uuid4().hex[:16]
         with self._lock:
             self._db.execute(
-                "INSERT INTO triage_reports VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO triage_reports (id, infant, created_at, window_hours, model_id, severity_tier, risk_score, card, sources, guardrails, usage, trace) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
                 (report_id, infant, to_text(datetime.now(timezone.utc)), window_hours, result["model_id"], result["card"]["severity_tier"], result["risk"]["risk_score"],
-                 json.dumps(result["card"]), json.dumps(result["sources"]), json.dumps(result["guardrails"]), json.dumps(result["usage"])),
+                 json.dumps(result["card"]), json.dumps(result["sources"]), json.dumps(result["guardrails"]), json.dumps(result["usage"]), json.dumps(result.get("trace") or {})),
             )
             self._db.execute("DELETE FROM triage_reports WHERE id NOT IN (SELECT id FROM triage_reports ORDER BY created_at DESC LIMIT ?)", (MAX_REPORT_ROWS,))
             self._db.commit()
@@ -131,7 +136,7 @@ class CareStore:
     def reports(self, infant: str, limit: int = 20) -> list[dict]:
         with self._lock:
             rows = self._db.execute("SELECT * FROM triage_reports WHERE infant = ? ORDER BY created_at DESC LIMIT ?", (infant, limit)).fetchall()
-        return [{**dict(row), **{key: json.loads(row[key]) for key in ("card", "sources", "guardrails", "usage")}} for row in rows]
+        return [{**dict(row), **{key: json.loads(row[key]) for key in ("card", "sources", "guardrails", "usage", "trace")}} for row in rows]
 
     def log_call(self, call: dict) -> None:
         with self._lock:

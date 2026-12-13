@@ -73,6 +73,7 @@ def _public(result: dict, context: dict) -> dict:
         "insufficient_baseline": any(item.get("insufficient_baseline") for item in context["anomalies"]),
         "sources": result["sources"], "guardrails": result["guardrails"], "usage": result["usage"],
         "disclaimer": DISCLAIMER,
+        "trace": result.get("trace"),
     }
 
 
