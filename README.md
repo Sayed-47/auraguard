@@ -214,6 +214,7 @@ The full, always-current route table is rendered on `/docs` from the running ser
 | [docs/LAB_SETUP.md](docs/LAB_SETUP.md) | Lab setup, expected logs, troubleshooting |
 | [docs/pitch/](docs/pitch/PITCH.md) | Pitch narrative, video, data-lifecycle answers |
 | [docs/TEAM.md](docs/TEAM.md) | Team roles and localisation plan |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | What is implemented, and step-by-step task cards for improving the AI, RAG and orchestration |
 | [AGENTS.md](AGENTS.md) | Verification commands and repository rules for contributors and coding agents |
 
 ## Verification

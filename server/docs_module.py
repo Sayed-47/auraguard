@@ -49,6 +49,7 @@ DOC_LIBRARY = (
     ("docs/CHRONICCARE.md", "ChronicCare layer: data flow, risk rules, RAG, guardrails, token optimisation"),
     ("docs/EVALUATION.md", "How every AI component is evaluated and what was selected"),
     ("evals/latest_eval_report.md", "Latest generated evaluation report"),
+    ("docs/ROADMAP.md", "What is implemented and the task cards for AI, RAG and orchestration improvements"),
     ("docs/AI.md", "On-device AI layer: models, features, training, verification"),
     ("docs/specs/MASTER_SPEC_V2.md", "Dual-ESP32 direct-BLE master specification (v2.0, designed)"),
     ("docs/specs/ENTERPRISE_AI_PLAN.md", "Enterprise AI plan, annotated with what is built"),
