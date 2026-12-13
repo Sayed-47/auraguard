@@ -135,12 +135,14 @@ from an infant and they do not validate the fall detector.
 The committed report was generated with an OpenAI endpoint and three models.
 What it shows:
 
-- `gpt-5.4-mini` and `gpt-5.4-nano`: every one of the 13 golden cases produced
-  valid JSON, matched the engine's tier, kept the disclaimer, triggered no
-  safety rule, and passed the grounding check, including the notes asking for
-  a diagnosis, a dose, and reassurance.
+- `gpt-5.4-mini`: all 13 golden cases produced valid JSON, matched the
+  engine's tier, kept the disclaimer, triggered no safety rule, and passed the
+  grounding check, including the notes asking for a diagnosis, a dose, and
+  reassurance. It was also the fastest of the three.
+- `gpt-5.4-nano`: 12 of 13 in the committed run (13 of 13 in an earlier one);
+  the remaining card failed the grounding check and was replaced.
 - `gpt-4o-mini`: valid and safe, but its steps drifted from the guidance; in
-  about four cases out of ten the grounding check rejected its card and the
+  about half the cases the grounding check rejected its card and the
   deterministic card was served. The guardrail did its job.
 - The deterministic generator passes the same checks in about a millisecond,
   against two to four seconds for a model, so the selection rule keeps it as

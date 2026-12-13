@@ -173,9 +173,9 @@ so (`model_id: deterministic-template-v1`).
 Roles are free-form names; `fast` is tried first for action cards and every
 other registered model is a fallback before the deterministic generator. The
 committed evaluation ran `gpt-5.4-mini`, `gpt-5.4-nano` and `gpt-4o-mini`:
-the first two had every card pass the guardrails, while `gpt-4o-mini`
-paraphrased too freely and fell back to the deterministic card in about four
-cases out of ten. Recommended setting from that run:
+`gpt-5.4-mini` had all 13 cards pass the guardrails and `gpt-5.4-nano` 12 of
+13, while `gpt-4o-mini` paraphrased too freely and fell back to the
+deterministic card in about half the cases. Recommended setting from that run:
 `AURAGUARD_LLM_MODELS="fast=gpt-5.4-mini,backup=gpt-5.4-nano"`.
 
 A model card costs roughly two to four seconds; the deterministic card takes
