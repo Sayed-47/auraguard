@@ -79,12 +79,16 @@ class Trace:
     def __init__(self, steps: list[dict] | None = None, trace_id: str | None = None):
         self.id = trace_id or ("trc-" + uuid4().hex[:12])
         self.steps = [dict(step) for step in steps] if steps else []
+        self.routing: str | None = None
 
     def step(self, name: str) -> "_TraceStep":
         return _TraceStep(self, name)
 
     def snapshot(self) -> dict:
-        return {"id": self.id, "steps": [dict(step) for step in self.steps]}
+        data = {"id": self.id, "steps": [dict(step) for step in self.steps]}
+        if self.routing:
+            data["routing"] = self.routing
+        return data
 
 
 class _TraceStep:
@@ -291,6 +295,11 @@ class TriageService:
             usage["cost_usd"] = round((usage["cost_usd"] or 0) + reply["cost_usd"], 6)
         with trace.step("validate") as step:
             outcome = self.check_model_card(reply["text"], tier, guidelines)
+            if outcome["card"] is not None:
+                missing = [item["statement_index"] for item in statement_citations(outcome["card"], self.retriever.documents) if not item["bullet_id"]]
+                if missing:
+                    outcome["card"] = None
+                    outcome["error"] = f"citation: statement {missing[0]} has no knowledge-base bullet id"
             step.summary = "passed" if outcome["card"] is not None else (outcome["error"] or "failed")[:160]
         attempt = {
             "model": model, "ok": outcome["card"] is not None, "latency_ms": reply["latency_ms"],
@@ -331,6 +340,8 @@ class TriageService:
 
         policy = os.getenv("AURAGUARD_CARD_POLICY", "severity").strip().lower()
         skip_for_policy = mode == "auto" and policy != "always" and tier in {"CRITICAL", "ROUTINE"}
+        if skip_for_policy and tier == "CRITICAL":
+            trace.routing = "critical_deterministic_bypass"
         requested_model = mode in {"auto", "llm"}
         if skip_for_policy and (self.router is None or not self.router.available):
             guardrails["fallback_reason"] = "no model endpoint is configured"

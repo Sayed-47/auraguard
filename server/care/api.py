@@ -38,7 +38,7 @@ _BRIDGE_TITLES = {"Alarm acknowledged": "ACK", "Room unit reports link lost": "L
 class CareService:
     def __init__(self, database: str | Path = ":memory:", router: ModelRouter | None = None):
         self.store = CareStore(database)
-        self.router = router if router is not None else ModelRouter(on_call=self.store.log_call)
+        self.router = router if router is not None else ModelRouter(on_call=self.store.log_call, spend_usd=self.store.spend_usd)
         self.triage = TriageService(Retriever(), self.router, ResponseCache())
         self.notifier = Notifier()
         self.infant = os.getenv("AURAGUARD_INFANT_ID", "anon_infant_demo")
@@ -110,7 +110,7 @@ def register_care_routes(app: FastAPI, settings: Any) -> None:
 
     @app.post("/api/v1/triage/summary", summary="Risk score and guardrailed caregiver action card")
     async def triage(body: TriageRequest, request: Request):
-        mode, note = gate_mode(request, body.mode)
+        mode, note = gate_mode(request, body.mode, "triage")
         context = service.context(body.baby_profile_id, body.window_hours)
         result = service.triage.generate(context, body.caregiver_note, mode=mode, language=body.language)
         if note and result["guardrails"]["fallback_reason"] is None:
@@ -132,7 +132,7 @@ def register_care_routes(app: FastAPI, settings: Any) -> None:
 
     @app.post("/api/v1/demo/simulate", summary="Run a labelled synthetic scenario through the full pipeline")
     async def demo(body: SimulateRequest, request: Request):
-        mode, note = gate_mode(request, body.mode)
+        mode, note = gate_mode(request, body.mode, "demo")
         events, now = simulate.generate(body.scenario, body.seed)
         context = build_context(events, now, 24)
         result = service.triage.generate(context, body.caregiver_note, mode=mode, language=body.language)

@@ -30,7 +30,7 @@ Not done: the classifiers are **not** in the v2.0 sketches (`firmware/esp32_*_v2
 
 | Step | File | What it does today |
 | --- | --- | --- |
-| Ingest | `schemas.py`, `store.py`, `api.py`, `access.py` | Validates and de-duplicates telemetry into SQLite. When `AURAGUARD_API_TOKEN` is set, a post needs that bearer token. A per-address limit returns 429. With no token set, ingest stays open. |
+| Ingest | `schemas.py`, `store.py`, `api.py`, `access.py` | Validates and de-duplicates telemetry into SQLite. When `AURAGUARD_API_TOKEN` or `AURAGUARD_DEVICE_TOKEN` is set, a post needs one of those bearer tokens. `POST /api/control` accepts only the API token. Telemetry is limited to 30 requests a minute per address, and triage, demo, and `/api/ask` to 10. With no token set, ingest and control stay open. |
 | Baseline and anomaly | `anomaly.py` | Hourly features; time-of-day z-score at 3.5 (isolation forest implemented, not used). |
 | Risk fusion | `risk.py` | Rules produce reasons, a 0-100 score and a tier. |
 | Retrieval (RAG) | `kb.py` | BM25 over heading chunks with contextual headers and one-hop graph expansion; returns parent documents. Corpus: 8 files in `knowledge_base/`. Each quoted bullet has a stable id (`SS-01` and the same pattern). |
@@ -43,7 +43,7 @@ Not done: the classifiers are **not** in the v2.0 sketches (`firmware/esp32_*_v2
 
 | Thing | Where | State |
 | --- | --- | --- |
-| Model router | `server/care/router.py` | OpenAI-compatible; tries the `fast` role, then every other model; hourly and daily call budgets (`AURAGUARD_LLM_BUDGET_PER_HOUR`, `DAILY_LLM_CALL_LIMIT` or `AURAGUARD_LLM_BUDGET_PER_DAY`); logs latency and tokens per call. A spent budget raises before any HTTP call. |
+| Model router | `server/care/router.py` | OpenAI-compatible; tries the `fast` role, then every other model; hourly and daily call budgets (`AURAGUARD_LLM_BUDGET_PER_HOUR`, `DAILY_LLM_CALL_LIMIT` or `AURAGUARD_LLM_BUDGET_PER_DAY`); a daily dollar cap (`AURAGUARD_LLM_DAILY_USD_BUDGET`) summed from `model_calls` over 24 hours when prices are configured. A spent budget raises before any HTTP call. |
 | Fallback chain | `TriageService.generate` in `triage.py` | Auto mode: CRITICAL and ROUTINE go straight to the deterministic card. WARNING, and an explicit `llm` mode: one model, one repair, then the next model, then the deterministic card. HTTP `auto` and `llm` are forced to the deterministic card unless the bearer token matches. |
 | Pipeline | `build_context` then `generate` in `triage.py` | A fixed sequence of function calls, run synchronously inside the HTTP request. Each response carries a `trace` (`context`, `anomaly`, `risk`, `screen_note`, `retrieve`, then `model_call` / `validate` or `fallback`) and the demo page draws it. No queue. |
 | Live event bridge | `CareService.bridge_event` in `api.py` | Receiver events become telemetry rows. |

@@ -224,5 +224,30 @@ class Retriever:
             for score, i in ranked
         ]
 
+    def search_hybrid(self, query: str, k: int = 3, dense_ranked: list[int] | None = None) -> list[dict]:
+        """Keyword search, optionally fused with a dense ranking.
+
+        ``dense_ranked`` is chunk indexes, best first, from an embedding call.
+        When it is omitted the result is the keyword search, so a machine with
+        no API key stays offline. This is not the default strategy.
+        """
+        lexical = self.search(query, k=max(k, 8))
+        if not dense_ranked:
+            return lexical[: max(1, k)]
+        fused: dict[int, float] = {}
+        by_text = {chunk["text"]: index for index, chunk in enumerate(self.index.chunks)}
+        for rank, hit in enumerate(lexical):
+            index = by_text.get(hit["text"])
+            if index is not None:
+                fused[index] = fused.get(index, 0.0) + 1.0 / (60 + rank + 1)
+        for rank, index in enumerate(dense_ranked):
+            if 0 <= index < len(self.index.chunks):
+                fused[index] = fused.get(index, 0.0) + 1.0 / (60 + rank + 1)
+        ordered = sorted(fused, key=lambda index: fused[index], reverse=True)[: max(1, k)]
+        return [
+            {key: self.index.chunks[index][key] for key in ("source", "title", "heading", "text")} | {"score": round(fused[index], 4)}
+            for index in ordered
+        ]
+
     def document(self, source: str) -> dict | None:
         return next((document for document in self.documents if document["source"] == source), None)

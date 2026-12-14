@@ -376,7 +376,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             from .care.access import enforce_rate_limit
         except ImportError:
             from care.access import enforce_rate_limit
-        enforce_rate_limit(request)
+        enforce_rate_limit(request, "ask")
         try:
             body = await request.json()
         except Exception:
@@ -416,6 +416,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/control", status_code=202)
     async def control(command: ControlRequest, request: Request):
+        try:
+            from .care.access import require_control
+        except ImportError:
+            from care.access import require_control
+        require_control(request)
         if not origin_allowed(request.headers.get("origin"), request.headers.get("host"), request.url.scheme):
             raise HTTPException(403, "Open the dashboard from this local server before controlling the base station.")
         monitor = request.app.state.monitor

@@ -126,6 +126,7 @@ class GuardrailTests(unittest.TestCase):
         context = ["- Burp the baby during and after feeds.\n- Hold the baby upright against your shoulder for 20 to 30 minutes after each feed."]
         self.assertTrue(grounding(["Burp your baby during feeds and afterwards."], context)["passed"])
         self.assertFalse(grounding(["Rub mustard oil on the chest every hour."], context)["passed"])
+        self.assertFalse(grounding(["Do not burp the baby during feeds."], context)["passed"])
 
 
 class RetrievalAndTokenTests(unittest.TestCase):
@@ -148,6 +149,13 @@ class RetrievalAndTokenTests(unittest.TestCase):
         self.assertTrue(first["text"].startswith("Place the baby on their back"))
         self.assertIn("American Academy of Pediatrics", first["basis"])
         self.assertEqual(bullets(document)["steps"][0], first["text"])
+
+    def test_hybrid_without_embeddings_matches_keyword_search(self):
+        retriever = Retriever()
+        query = "my baby rolled off the bed"
+        lexical = [hit["source"] for hit in retriever.search(query, k=3)]
+        hybrid = [hit["source"] for hit in retriever.search_hybrid(query, k=3)]
+        self.assertEqual(hybrid, lexical)
 
     def test_compression_keeps_relevant_bullets_and_shrinks(self):
         document = Retriever().document("reflux_feeding.md")
@@ -259,6 +267,7 @@ class TriageTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertEqual(result["model_id"], DETERMINISTIC_MODEL)
         self.assertIn("deterministic", result["guardrails"]["fallback_reason"])
+        self.assertEqual(result["trace"]["routing"], "critical_deterministic_bypass")
         self.assertTrue(all(item["bullet_id"] for item in result["citations"]))
 
     def test_repair_keeps_a_corrected_card(self):
@@ -300,6 +309,23 @@ class TriageTests(unittest.TestCase):
         self.assertEqual(called, [])
         self.assertEqual(result["model_id"], DETERMINISTIC_MODEL)
         self.assertTrue(result["card"]["caregiver_next_steps"])
+        self.assertIn("budget", result["guardrails"]["fallback_reason"])
+
+    def test_daily_usd_budget_reads_stored_spend(self):
+        store = CareStore(":memory:")
+        self.addCleanup(store.close)
+        store.log_call({"model": "a", "ok": True, "latency_ms": 1, "prompt_tokens": 10, "completion_tokens": 4, "cost_usd": 1.25})
+        self.assertAlmostEqual(store.spend_usd(), 1.25)
+        called = []
+
+        def transport(*_args):
+            called.append(1)
+            raise AssertionError("usd budget must not call the transport")
+
+        router = self._router(transport, daily_usd_budget=1.0, spend_usd=store.spend_usd)
+        result = TriageService(self.service.retriever, router).generate(self.contexts["reflux_escalation"], mode="llm")
+        self.assertEqual(called, [])
+        self.assertEqual(result["model_id"], DETERMINISTIC_MODEL)
         self.assertIn("budget", result["guardrails"]["fallback_reason"])
 
     def test_notifier_is_off_and_dedupes_when_enabled(self):
@@ -392,6 +418,11 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(blocked.status_code, 401)
             allowed = self.client.post("/api/v1/telemetry", json=PACKET, headers={"Authorization": "Bearer secret-token"})
             self.assertEqual(allowed.status_code, 202)
+            self.assertEqual(self.client.post("/api/control", json={"action": "acknowledge"}).status_code, 401)
+            self.assertEqual(self.client.post("/api/control", json={"action": "acknowledge"}, headers={"Authorization": "Bearer secret-token"}).status_code, 409)
+        with patch.dict(os.environ, {"AURAGUARD_DEVICE_TOKEN": "device-token"}, clear=False):
+            self.assertEqual(self.client.post("/api/v1/telemetry", json=PACKET).status_code, 401)
+            self.assertEqual(self.client.post("/api/v1/telemetry", json=PACKET, headers={"Authorization": "Bearer device-token"}).status_code, 202)
         limiter.reset()
         with patch.dict(os.environ, {"AURAGUARD_RATE_PER_MINUTE": "2"}):
             self.assertEqual(self.client.post("/api/v1/telemetry", json=PACKET).status_code, 202)

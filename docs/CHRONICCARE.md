@@ -207,8 +207,12 @@ to it and `mode: "auto"` uses the model when one is configured.
   is true. It does not send anywhere.
 - Bangla action-card text. A `language: bn` request is answered in English
   and says the translation is not in the corpus.
-- A 100-question eval, hybrid BM25 plus embeddings as the default, and a
-  meaning-based entailment check. Retrieval is still the lexical graph strategy.
+- A 100-question eval. Retrieval is still the lexical graph strategy.
+  `Retriever.search_hybrid` can fuse a caller-supplied dense ranking, and
+  with no ranking it returns the keyword result. It is not the default.
+- A neural entailment model. The lexical grounding check now also rejects a
+  sentence that adds a negation the cited guidance does not contain. It does
+  not judge paraphrases by meaning.
 - Background workers. Model calls that do run still happen inside the request.
 - Clinical review of the knowledge base, and any trial with real infants. The
   only real data is ten short bench recordings of the motion sensor. Bullet

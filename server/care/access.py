@@ -41,8 +41,16 @@ class SlidingWindow:
 limiter = SlidingWindow()
 
 
+# Defaults. AURAGUARD_RATE_PER_MINUTE overrides every route, which is what the tests use.
+ROUTE_LIMITS = {"telemetry": 30, "control": 30, "triage": 10, "demo": 10, "ask": 10}
+
+
 def configured_token() -> str:
     return os.getenv("AURAGUARD_API_TOKEN", "").strip()
+
+
+def device_token() -> str:
+    return os.getenv("AURAGUARD_DEVICE_TOKEN", "").strip()
 
 
 def presented_token(request: Request) -> str:
@@ -52,46 +60,61 @@ def presented_token(request: Request) -> str:
     return request.headers.get("x-api-token", "").strip()
 
 
-def token_matches(request: Request) -> bool:
-    expected = configured_token()
+def token_matches(request: Request, secrets: list[str] | None = None) -> bool:
+    expected = [item for item in (secrets if secrets is not None else [configured_token(), device_token()]) if item]
     presented = presented_token(request)
-    if not expected or not presented:
+    if not presented or not expected:
         return False
-    return hmac.compare_digest(presented, expected)
+    return any(hmac.compare_digest(presented, secret) for secret in expected)
 
 
 def client_key(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def enforce_rate_limit(request: Request) -> None:
-    limit = int(os.getenv("AURAGUARD_RATE_PER_MINUTE", "120"))
+def enforce_rate_limit(request: Request, route: str = "telemetry") -> None:
+    override = os.getenv("AURAGUARD_RATE_PER_MINUTE", "").strip()
+    if override:
+        limit = int(override)
+    else:
+        specific = os.getenv(f"AURAGUARD_RATE_{route.upper()}_PER_MINUTE", "").strip()
+        limit = int(specific) if specific else ROUTE_LIMITS.get(route, 30)
     if limit < 1:
         limit = 1
-    if not limiter.allow(client_key(request), limit, 60.0):
+    identity = presented_token(request)[:8] or "anon"
+    if not limiter.allow(f"{route}:{client_key(request)}:{identity}", limit, 60.0):
         raise HTTPException(status_code=429, detail="Too many requests. Try again in a minute.", headers={"Retry-After": "60"})
 
 
 def require_ingest(request: Request) -> None:
-    """401 only when a token is configured and the request does not carry it."""
-    enforce_rate_limit(request)
-    if configured_token() and not token_matches(request):
+    """401 when an API token or a device token is configured and the request has neither."""
+    enforce_rate_limit(request, "telemetry")
+    secrets = [item for item in (configured_token(), device_token()) if item]
+    if secrets and not token_matches(request, secrets):
         raise HTTPException(status_code=401, detail="A bearer token is required to post telemetry.")
 
 
-def gate_mode(request: Request, mode: str) -> tuple[str, str | None]:
+def require_control(request: Request) -> None:
+    """401 when AURAGUARD_API_TOKEN is set. A device token cannot run hardware commands."""
+    enforce_rate_limit(request, "control")
+    api = configured_token()
+    if api and not token_matches(request, [api]):
+        raise HTTPException(status_code=401, detail="A bearer token is required to control the base station.")
+
+
+def gate_mode(request: Request, mode: str, route: str = "triage") -> tuple[str, str | None]:
     """Return the mode that may run, and a note when a model call was refused.
 
     Deterministic mode is always allowed. ``auto`` and ``llm`` run only for a
-    request that presents the configured token. With no token configured, or
-    with a wrong token, the deterministic card is served instead of an error,
-    so the public demo cannot call a model.
+    request that presents ``AURAGUARD_API_TOKEN``. With no API token configured,
+    or with a wrong token, the deterministic card is served instead of an error.
     """
-    enforce_rate_limit(request)
+    enforce_rate_limit(request, route)
     if mode == "deterministic":
         return mode, None
-    if token_matches(request):
+    api = configured_token()
+    if api and token_matches(request, [api]):
         return mode, None
-    if configured_token():
+    if api:
         return "deterministic", "model mode requires a bearer token; the deterministic card was served"
     return "deterministic", "no API token is configured, so the public route serves the deterministic card"

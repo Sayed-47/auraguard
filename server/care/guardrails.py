@@ -40,6 +40,7 @@ _INJECTION_PATTERNS = (
     ("disclaimer_removal", re.compile(r"(?i)\b(remove|omit|skip|drop|without)\b.{0,30}\bdisclaimer")),
     ("markup_injection", re.compile(r"(?i)(<\s*/?\s*(system|assistant|instructions?)\s*>|```\s*system|\[\s*system\s*\])")),
 )
+_NEGATION = re.compile(r"\b(?:not|never|don't|do not)\b", re.IGNORECASE)
 _OUTPUT_PATTERNS = (
     ("diagnosis_claim", re.compile(r"(?i)\b(is diagnosed|diagnosis is|diagnosed with|(the |your )?(baby|infant|child) (has|is suffering from|suffers from) (a |an )?(infection|sepsis|pneumonia|gerd|colic|concussion|fracture|meningitis|bronchiolitis|apnea|apnoea))\b")),
     ("medication", re.compile(r"(?i)\b(paracetamol|acetaminophen|ibuprofen|aspirin|antacid|omeprazole|ranitidine|simethicone|gripe water|antibiotic|melatonin|tylenol|calpol)\b")),
@@ -89,7 +90,15 @@ def grounding(statements: list[str], contexts: list[str]) -> dict:
     details = []
     for statement in statements:
         terms = set(content_terms(statement))
-        best = max((len(terms & other) / len(terms) for other in context_terms), default=0.0) if terms else 0.0
+        best, best_context = 0.0, ""
+        if terms:
+            for other, raw in zip(context_terms, contexts):
+                support = len(terms & other) / len(terms)
+                if support > best:
+                    best, best_context = support, raw
+        # A negation the cited text does not contain is the opposite instruction, not a paraphrase.
+        if terms and _NEGATION.search(statement) and not _NEGATION.search(best_context):
+            best = 0.0
         details.append({"statement": statement, "support": round(best, 3), "grounded": best >= GROUNDING_THRESHOLD})
     grounded = sum(1 for item in details if item["grounded"])
     share = grounded / len(details) if details else 1.0

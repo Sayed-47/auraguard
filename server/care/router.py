@@ -102,8 +102,10 @@ class ModelRouter:
         timeout: float = 30.0,
         budget_per_hour: int | None = None,
         budget_per_day: int | None = None,
+        daily_usd_budget: float | None = None,
         transport: Callable[[str, dict, dict, float], dict] = http_transport,
         on_call: Callable[[dict], None] | None = None,
+        spend_usd: Callable[[], float] | None = None,
     ):
         self.api_key = api_key if api_key is not None else os.getenv("AURAGUARD_LLM_API_KEY") or os.getenv("OPENAI_API_KEY") or ""
         self.base_url = (base_url or os.getenv("AURAGUARD_LLM_BASE_URL") or DEFAULT_BASE_URL).rstrip("/")
@@ -117,8 +119,13 @@ class ModelRouter:
                 raw = os.getenv("AURAGUARD_LLM_BUDGET_PER_DAY", "200")
             budget_per_day = int(raw)
         self.budget_per_day = budget_per_day
+        if daily_usd_budget is None:
+            raw_usd = os.getenv("AURAGUARD_LLM_DAILY_USD_BUDGET", "").strip()
+            daily_usd_budget = float(raw_usd) if raw_usd else None
+        self.daily_usd_budget = daily_usd_budget
         self.transport = transport
         self.on_call = on_call
+        self.spend_usd = spend_usd
         self.stats: dict[str, ModelStats] = {name: ModelStats() for name in self.models.values()}
         self._recent: deque[float] = deque()
         self._calls_today = 0
@@ -147,6 +154,12 @@ class ModelRouter:
             self._calls_today = 0
         return self._calls_today < self.budget_per_day
 
+    def _usd_exhausted(self) -> bool:
+        if self.daily_usd_budget is None:
+            return False
+        spent = self.spend_usd() if self.spend_usd is not None else 0.0
+        return spent >= self.daily_usd_budget
+
     def cost_usd(self, model: str, prompt_tokens: int, completion_tokens: int) -> float | None:
         price = self.prices.get(model)
         return None if price is None else round((prompt_tokens * price[0] + completion_tokens * price[1]) / 1_000_000, 6)
@@ -174,6 +187,8 @@ class ModelRouter:
         """Return {'text', 'model', 'latency_ms', 'prompt_tokens', 'completion_tokens', 'attempts'}."""
         if not self.available:
             raise RouterError("no model endpoint is configured")
+        if self._usd_exhausted():
+            raise RouterError("daily model-call budget exhausted")
         attempts = []
         for model in ([only] if only else self.order(role)):
             if not self._within_budget():
@@ -196,11 +211,12 @@ class ModelRouter:
                 stats.latency_ms.append(latency)
                 stats.prompt_tokens += prompt_tokens
                 stats.completion_tokens += completion_tokens
-                record = {"model": model, "ok": True, "latency_ms": round(latency, 1), "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens}
+                cost = self.cost_usd(model, prompt_tokens, completion_tokens)
+                record = {"model": model, "ok": True, "latency_ms": round(latency, 1), "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens, "cost_usd": cost}
                 attempts.append(record)
                 if self.on_call:
                     self.on_call(record)
-                return {**record, "text": text, "attempts": attempts, "cost_usd": self.cost_usd(model, prompt_tokens, completion_tokens)}
+                return {**record, "text": text, "attempts": attempts, "cost_usd": cost}
             except (RouterError, OSError, ValueError, KeyError, IndexError, TypeError) as exc:
                 stats.failures += 1
                 stats.last_error = f"{type(exc).__name__}: {exc}"[:240]
@@ -227,4 +243,5 @@ class ModelRouter:
             "calls_last_hour": len(self._recent),
             "budget_per_day": self.budget_per_day,
             "calls_today": self._calls_today,
+            "daily_usd_budget": self.daily_usd_budget,
         }

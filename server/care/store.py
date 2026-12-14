@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
 import sqlite3
@@ -54,7 +54,8 @@ CREATE TABLE IF NOT EXISTS model_calls (
     latency_ms REAL,
     prompt_tokens INTEGER,
     completion_tokens INTEGER,
-    error TEXT
+    error TEXT,
+    cost_usd REAL
 );
 """
 
@@ -83,6 +84,9 @@ class CareStore:
             columns = {row[1] for row in self._db.execute("PRAGMA table_info(triage_reports)")}
             if "trace" not in columns:
                 self._db.execute("ALTER TABLE triage_reports ADD COLUMN trace TEXT NOT NULL DEFAULT '{}'")
+            call_columns = {row[1] for row in self._db.execute("PRAGMA table_info(model_calls)")}
+            if "cost_usd" not in call_columns:
+                self._db.execute("ALTER TABLE model_calls ADD COLUMN cost_usd REAL")
             self._db.commit()
 
     def add_event(self, row: dict) -> bool:
@@ -138,15 +142,29 @@ class CareStore:
             rows = self._db.execute("SELECT * FROM triage_reports WHERE infant = ? ORDER BY created_at DESC LIMIT ?", (infant, limit)).fetchall()
         return [{**dict(row), **{key: json.loads(row[key]) for key in ("card", "sources", "guardrails", "usage", "trace")}} for row in rows]
 
+    def latest_report(self) -> dict | None:
+        with self._lock:
+            row = self._db.execute("SELECT * FROM triage_reports ORDER BY created_at DESC LIMIT 1").fetchone()
+        if row is None:
+            return None
+        return {**dict(row), **{key: json.loads(row[key]) for key in ("card", "sources", "guardrails", "usage", "trace")}}
+
     def log_call(self, call: dict) -> None:
         with self._lock:
             cursor = self._db.execute(
-                "INSERT INTO model_calls (ts, model, ok, latency_ms, prompt_tokens, completion_tokens, error) VALUES (?,?,?,?,?,?,?)",
-                (to_text(datetime.now(timezone.utc)), call["model"], int(call["ok"]), call.get("latency_ms"), call.get("prompt_tokens"), call.get("completion_tokens"), (call.get("error") or "")[:240] or None),
+                "INSERT INTO model_calls (ts, model, ok, latency_ms, prompt_tokens, completion_tokens, error, cost_usd) VALUES (?,?,?,?,?,?,?,?)",
+                (to_text(datetime.now(timezone.utc)), call["model"], int(call["ok"]), call.get("latency_ms"), call.get("prompt_tokens"), call.get("completion_tokens"), (call.get("error") or "")[:240] or None, call.get("cost_usd")),
             )
             if cursor.lastrowid % 500 == 0:
                 self._db.execute("DELETE FROM model_calls WHERE id <= ?", (cursor.lastrowid - MAX_CALL_ROWS,))
             self._db.commit()
+
+    def spend_usd(self, hours: float = 24) -> float:
+        """Sum of recorded model cost over the last ``hours`` hours. Unknown prices stay out of the sum."""
+        cutoff = to_text(datetime.now(timezone.utc) - timedelta(hours=hours))
+        with self._lock:
+            row = self._db.execute("SELECT COALESCE(SUM(cost_usd), 0) FROM model_calls WHERE ts >= ? AND ok = 1", (cutoff,)).fetchone()
+        return float(row[0] or 0)
 
     def close(self) -> None:
         with self._lock:
