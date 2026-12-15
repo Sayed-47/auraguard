@@ -5,7 +5,7 @@
 
 const AG_I18N = {
   en: {
-    nav: {home: 'Overview', telemetry: 'Live feed', history: 'History', settings: 'Settings'},
+    nav: {home: 'Overview', telemetry: 'Live feed', history: 'History', settings: 'Settings', docs: 'Docs'},
     dash: 'Your Dashboard today',
     actions: {connect: 'Connect receiver', activity: 'View activity', lang: 'বাংলা'},
     hero: {
@@ -24,7 +24,7 @@ const AG_I18N = {
     }
   },
   bn: {
-    nav: {home: 'সারসংক্ষেপ', telemetry: 'সরাসরি ফিড', history: 'ইতিহাস', settings: 'সেটিংস'},
+    nav: {home: 'সারসংক্ষেপ', telemetry: 'সরাসরি ফিড', history: 'ইতিহাস', settings: 'সেটিংস', docs: 'ডক'},
     dash: 'আজকের ড্যাশবোর্ড',
     actions: {connect: 'রিসিভার সংযুক্ত করুন', activity: 'কার্যকলাপ দেখুন', lang: 'English'},
     hero: {

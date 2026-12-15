@@ -14,10 +14,24 @@ function el(tag, className, text) {
 function relTime(iso) {
   if (!iso) return "—";
   const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
-  if (seconds < 60) return `${Math.floor(seconds)}s ago`;
-  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-  if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-  return `${Math.floor(seconds / 86400)}d ago`;
+  if (seconds < 60) return docsT("live.agoS", {n: Math.floor(seconds)});
+  if (seconds < 3600) return docsT("live.agoM", {n: Math.floor(seconds / 60)});
+  if (seconds < 86400) return docsT("live.agoH", {n: Math.floor(seconds / 3600)});
+  return docsT("live.agoD", {n: Math.floor(seconds / 86400)});
+}
+
+function relSpan(iso) {
+  return relTime(iso).replace(/ ago$/, "").replace(/ আগে$/, "");
+}
+
+function sameList(left, right) {
+  return Array.isArray(left) && Array.isArray(right) && left.length === right.length && left.every((item, index) => item === right[index]);
+}
+
+function localizeField(text, key) {
+  const en = window.DOCS_I18N.en.pitchText[key];
+  if (document.documentElement.lang === "bn" && text === en) return window.DOCS_I18N.bn.pitchText[key];
+  return text;
 }
 
 function toneForStatus(status) {
@@ -34,12 +48,13 @@ function stateForStatus(status) {
 
 function renderPitch(payload) {
   const pitch = payload.pitch || {};
-  $("product-name").textContent = pitch.product_name || "AuraGuard";
-  document.title = `${pitch.product_name || "AuraGuard"} — Live Docs`;
-  $("tagline").textContent = pitch.tagline || "";
-  $("pitch-problem").textContent = pitch.problem || "";
-  $("pitch-users").textContent = pitch.users || "";
-  $("pitch-approach").textContent = pitch.approach || "";
+  const name = pitch.product_name || "AuraGuard";
+  $("product-name").textContent = name;
+  document.title = docsT("live.pageTitle", {name});
+  $("tagline").textContent = localizeField(pitch.tagline || "", "tagline");
+  $("pitch-problem").textContent = localizeField(pitch.problem || "", "problem");
+  $("pitch-users").textContent = localizeField(pitch.users || "", "users");
+  $("pitch-approach").textContent = localizeField(pitch.approach || "", "approach");
   for (const id of ["repo-link", "footer-repo"]) {
     const link = $(id);
     if (pitch.repo_url) { link.href = pitch.repo_url; link.classList.remove("hidden"); }
@@ -55,7 +70,11 @@ function renderPitch(payload) {
 
   const grid = $("feature-grid");
   grid.replaceChildren();
-  (pitch.features || []).forEach((feature, index) => {
+  const features = pitch.features || [];
+  const shown = document.documentElement.lang === "bn" && sameList(features, window.DOCS_I18N.en.pitchText.features)
+    ? window.DOCS_I18N.bn.pitchText.features
+    : features;
+  shown.forEach((feature, index) => {
     const card = el("div", "feature-card");
     card.appendChild(el("span", "feature-num", String(index + 1)));
     card.appendChild(el("p", null, feature));
@@ -65,14 +84,14 @@ function renderPitch(payload) {
   const team = $("team-grid");
   team.replaceChildren();
   if (!payload.team || payload.team.length === 0) {
-    team.appendChild(el("p", "team-empty", "Team members are added through the admin panel."));
+    team.appendChild(el("p", "team-empty", docsT("live.noTeam")));
   }
   for (const member of payload.team || []) {
     const card = el("div", "team-card");
     if (member.image_url) {
       const img = el("img", "team-photo");
       img.src = member.image_url;
-      img.alt = `Photo of ${member.name}`;
+      img.alt = docsT("live.photo", {name: member.name});
       card.appendChild(img);
     } else {
       const initials = member.name.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
@@ -98,16 +117,16 @@ function renderLive(live) {
 
   const chips = $("hero-chips");
   chips.replaceChildren(
-    el("span", "chip", `protocol ${live.protocol}`),
-    Object.assign(el("span", "chip", `link ${status}`), { dataset: { tone: toneForStatus(status) } }),
-    el("span", "chip", `${live.event_total} events stored`),
+    el("span", "chip", docsT("live.protocol", {name: live.protocol})),
+    Object.assign(el("span", "chip", docsT("live.link", {status: statusLabel(status)})), { dataset: { tone: toneForStatus(status) } }),
+    el("span", "chip", docsT("live.events", {n: live.event_total})),
   );
   if (live.simulation) {
     const sim = live.simulation;
-    chips.prepend(Object.assign(el("span", "chip", `SIMULATION: replaying ${sim.activity} (${sim.accel_g} g)`), { dataset: { tone: "amber" }, title: sim.source }));
+    chips.prepend(Object.assign(el("span", "chip", docsT("live.sim", {activity: sim.activity, g: sim.accel_g})), { dataset: { tone: "amber" }, title: sim.source }));
   }
   if (live.receiver && live.receiver.armed !== null && live.receiver.armed !== undefined) {
-    chips.appendChild(el("span", "chip", live.receiver.armed ? "armed" : "disarmed"));
+    chips.appendChild(el("span", "chip", live.receiver.armed ? docsT("live.armed") : docsT("live.disarmed")));
   }
 
   // Flow diagram node states.
@@ -130,20 +149,20 @@ function renderLive(live) {
   };
   if (live.receiver) {
     const c = live.receiver.counters || {};
-    addCounter(c.fall_reports ?? 0, "fall reports", "critical");
-    addCounter(c.cry_episodes ?? 0, "cry episodes", "warning");
-    addCounter(c.wander_reports ?? 0, "wander warnings", "warning");
-    addCounter(c.acknowledgments ?? 0, "acknowledgments");
+    addCounter(c.fall_reports ?? 0, docsT("live.falls"), "critical");
+    addCounter(c.cry_episodes ?? 0, docsT("live.cries"), "warning");
+    addCounter(c.wander_reports ?? 0, docsT("live.wanders"), "warning");
+    addCounter(c.acknowledgments ?? 0, docsT("live.acks"));
   }
-  addCounter(live.event_total, "events this session");
-  addCounter((live.diagnostics && live.diagnostics.invalid_packets) ?? 0, "invalid packets rejected");
+  addCounter(live.event_total, docsT("live.sessionEvents"));
+  addCounter((live.diagnostics && live.diagnostics.invalid_packets) ?? 0, docsT("live.invalid"));
 
   // Events.
   const list = $("event-list");
   list.replaceChildren();
   const events = live.recent_events || [];
   if (events.length === 0) {
-    list.appendChild(el("li", "event-empty", "No events yet — the gateway records receiver events here as they happen."));
+    list.appendChild(el("li", "event-empty", docsT("live.noEvents")));
   }
   for (const event of events) {
     const item = el("li");
@@ -151,8 +170,8 @@ function renderLive(live) {
     dot.dataset.sev = event.severity;
     item.appendChild(dot);
     const body = el("span");
-    body.appendChild(el("span", "event-title", event.title));
-    body.appendChild(document.createTextNode(` — ${event.detail}`));
+    body.appendChild(el("span", "event-title", docsPhrase(event.title)));
+    body.appendChild(document.createTextNode(` — ${docsPhrase(event.detail)}`));
     item.appendChild(body);
     item.appendChild(el("span", "event-time", relTime(event.timestamp)));
     list.appendChild(item);
@@ -162,15 +181,15 @@ function renderLive(live) {
   const info = $("session-info");
   info.replaceChildren();
   const rows = [
-    ["protocol", live.protocol],
-    ["link status", status],
-    ["serial port", (live.connection && live.connection.port) || "not configured"],
-    ["session started", live.session_started_at ? new Date(live.session_started_at).toLocaleString() : "—"],
-    ["uptime", live.session_started_at ? relTime(live.session_started_at).replace(" ago", "") : "—"],
-    ["server", live.server ? `${live.server.title} ${live.server.version}` : "—"],
-    ["data generated", live.generated_at ? new Date(live.generated_at).toLocaleTimeString() : "—"],
+    [docsT("live.protocolKey"), live.protocol],
+    [docsT("live.linkKey"), statusLabel(status)],
+    [docsT("live.portKey"), (live.connection && live.connection.port) || docsT("live.portMissing")],
+    [docsT("live.started"), live.session_started_at ? new Date(live.session_started_at).toLocaleString() : "—"],
+    [docsT("live.uptime"), live.session_started_at ? relSpan(live.session_started_at) : "—"],
+    [docsT("live.server"), live.server ? `${live.server.title} ${live.server.version}` : "—"],
+    [docsT("live.generated"), live.generated_at ? new Date(live.generated_at).toLocaleTimeString() : "—"],
   ];
-  if (live.diagnostics && live.diagnostics.last_error) rows.push(["last diagnostic", live.diagnostics.last_error]);
+  if (live.diagnostics && live.diagnostics.last_error) rows.push([docsT("live.diagnostic"), live.diagnostics.last_error]);
   for (const [key, value] of rows) {
     info.appendChild(el("dt", null, key));
     info.appendChild(el("dd", null, value));
@@ -181,20 +200,20 @@ function renderLive(live) {
   models.replaceChildren();
   for (const model of live.ai_models || []) {
     const card = el("div", "model-card");
-    const head = el("h3", null, `${model.id} classifier`);
+    const head = el("h3", null, docsT("live.classifier", {id: model.id}));
     head.appendChild(el("span", "model-kind", model.kind || "model"));
     card.appendChild(head);
     const classes = el("div", "model-classes");
     for (const name of model.classes || []) classes.appendChild(el("span", "model-class", name));
     card.appendChild(classes);
-    card.appendChild(el("p", "model-meta", `${model.n_classes} classes · ${model.n_features} physics features · weights v${model.version} · runs on the ESP32`));
+    card.appendChild(el("p", "model-meta", docsT("live.meta", {classes: model.n_classes, features: model.n_features, version: model.version})));
     if (model.feature_names && model.feature_names.length) {
       card.appendChild(el("p", "model-features", model.feature_names.join(" · ")));
     }
     models.appendChild(card);
   }
   if ((live.ai_models || []).length === 0) {
-    models.appendChild(el("p", "team-empty", "No AI weight files found in server/ai/weights."));
+    models.appendChild(el("p", "team-empty", docsT("live.noModels")));
   }
 
   // API table.
@@ -206,7 +225,7 @@ function renderLive(live) {
     method.dataset.m = route.path === "/ws" ? "WS" : route.methods[0];
     tr.appendChild(method);
     tr.appendChild(el("td", "path", route.path));
-    tr.appendChild(el("td", null, route.summary || ""));
+    tr.appendChild(el("td", null, docsPhrase(route.summary || "")));
     apiBody.appendChild(tr);
   }
 
@@ -214,9 +233,10 @@ function renderLive(live) {
   const stackBody = $("stack-table").querySelector("tbody");
   stackBody.replaceChildren();
   for (const row of live.tech_stack || []) {
+    const translated = document.documentElement.lang === "bn" && window.DOCS_I18N.bn.stack[row.layer];
     const tr = el("tr");
-    tr.appendChild(el("td", null, row.layer));
-    tr.appendChild(el("td", null, row.detail));
+    tr.appendChild(el("td", null, translated ? translated.layer : row.layer));
+    tr.appendChild(el("td", null, translated ? translated.detail : row.detail));
     stackBody.appendChild(tr);
   }
 
@@ -230,7 +250,8 @@ function renderLive(live) {
     const link = el("a", null, doc.path);
     link.href = `#guide/${doc.path}`;
     item.appendChild(link);
-    item.appendChild(el("span", null, doc.title));
+    const titles = document.documentElement.lang === "bn" ? window.DOCS_I18N.bn.guides : null;
+    item.appendChild(el("span", null, (titles && titles[doc.path]) || doc.title));
     docs.appendChild(item);
   }
   renderGuideNav(library);
@@ -239,7 +260,7 @@ function renderLive(live) {
 function renderGuideNav(library) {
   const nav = $("guide-nav");
   if (!nav) return;
-  const sig = library.map((doc) => doc.path).join("|");
+  const sig = `${document.documentElement.lang || "en"}|${library.map((doc) => doc.path).join("|")}`;
   if (nav.dataset.sig === sig) {
     markActive();
     return;
@@ -248,7 +269,8 @@ function renderGuideNav(library) {
   for (const doc of library) {
     const link = el("a", null, doc.path.split("/").pop());
     link.href = `#guide/${doc.path}`;
-    link.title = doc.title;
+    const titles = document.documentElement.lang === "bn" ? window.DOCS_I18N.bn.guides : null;
+    link.title = (titles && titles[doc.path]) || doc.title;
     nav.appendChild(link);
   }
   nav.dataset.sig = sig;
@@ -259,9 +281,9 @@ async function refreshFull() {
   try {
     const response = await fetch("/api/docs", { cache: "no-store" });
     if (!response.ok) return;
-    const payload = await response.json();
-    renderPitch(payload);
-    renderLive(payload.live);
+    lastPayload = await response.json();
+    renderPitch(lastPayload);
+    renderLive(lastPayload.live);
   } catch { /* keep the last good render */ }
 }
 
@@ -302,12 +324,9 @@ function markActive() {
   });
 }
 
-const CHROME = {
-  en: {start: "Start", overview: "Overview", pitch: "Pitch", features: "Features", product: "Product", architecture: "Architecture", ai: "On-device AI", care: "ChronicCare", evals: "Evaluation", gateway: "This gateway", live: "Live data", api: "API reference", team: "Team", guidesLabel: "Guides", search: "Search docs", dashboard: "Open dashboard", menu: "Menu", night: "Night view", day: "Day view"},
-  bn: {start: "শুরু", overview: "সারসংক্ষেপ", pitch: "ধারণা", features: "বৈশিষ্ট্য", product: "পণ্য", architecture: "কাঠামো", ai: "ডিভাইসের এআই", care: "কেয়ার", evals: "মূল্যায়ন", gateway: "এই গেটওয়ে", live: "লাইভ ডেটা", api: "এপিআই", team: "দল", guidesLabel: "গাইড", search: "ডক খুঁজুন", dashboard: "ড্যাশবোর্ড খুলুন", menu: "মেনু", night: "নাইট ভিউ", day: "ডে ভিউ"},
-};
 let docsLang = "en";
 let lastLive = null;
+let lastPayload = null;
 
 function readPrefs() {
   try { return JSON.parse(localStorage.getItem("auraguard.preferences") || "{}") || {}; }
@@ -315,23 +334,48 @@ function readPrefs() {
 }
 
 function statusLabel(status) {
-  if (docsLang !== "bn") return status === "connected" ? "receiver live" : status;
-  return {connected: "রিসিভার লাইভ", waiting: "অপেক্ষা", stale: "পুরনো", offline: "অফলাইন"}[status] || status;
+  const key = {connected: "live.connected", waiting: "live.waiting", stale: "live.stale", offline: "live.offline"}[status];
+  return key ? docsT(key) : status;
+}
+
+function applyStaticCopy() {
+  document.querySelectorAll("[data-chrome]").forEach((node) => {
+    const value = docsT("chrome." + node.dataset.chrome);
+    if (value && value !== "chrome." + node.dataset.chrome) node.textContent = value;
+  });
+  document.querySelectorAll("[data-i18n]").forEach((node) => {
+    const value = docsT(node.dataset.i18n);
+    if (value !== node.dataset.i18n) node.textContent = value;
+  });
+  document.querySelectorAll("[data-i18n-html]").forEach((node) => {
+    const value = docsT(node.dataset.i18nHtml);
+    if (value !== node.dataset.i18nHtml) node.innerHTML = value;
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((node) => {
+    const value = docsT(node.dataset.i18nPlaceholder);
+    if (value !== node.dataset.i18nPlaceholder) node.placeholder = value;
+  });
+  document.querySelectorAll("[data-i18n-aria]").forEach((node) => {
+    const value = docsT(node.dataset.i18nAria);
+    if (value !== node.dataset.i18nAria) node.setAttribute("aria-label", value);
+  });
 }
 
 function applyChrome() {
-  const words = CHROME[docsLang] || CHROME.en;
-  document.documentElement.lang = docsLang;
-  document.querySelectorAll("[data-chrome]").forEach((node) => {
-    const value = words[node.dataset.chrome];
-    if (value) node.textContent = value;
-  });
+  document.documentElement.lang = docsLang === "bn" ? "bn" : "en";
+  applyStaticCopy();
   const search = $("docs-search");
-  if (search) search.placeholder = words.search;
+  if (search) search.placeholder = docsT("chrome.search");
   const note = $("docs-lang-note");
   if (note) {
     note.hidden = docsLang !== "bn";
-    note.textContent = "গাইডের মূল লেখা ইংরেজিতেই আছে। ক্লিনিক্যাল অনুবাদ এখনো যোগ করা হয়নি।";
+    note.textContent = docsT("chrome.langNote");
+  }
+  const guideNote = $("guide-source-note");
+  if (guideNote) {
+    const showingGuide = $("guide-view") && !$("guide-view").classList.contains("hidden");
+    guideNote.hidden = docsLang !== "bn" || !showingGuide;
+    guideNote.textContent = docsT("live.guideNote");
   }
   const langBtn = $("lang-toggle");
   if (langBtn) {
@@ -340,6 +384,7 @@ function applyChrome() {
     langBtn.setAttribute("aria-label", langBtn.title);
   }
   applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+  document.dispatchEvent(new Event("docs-lang"));
 }
 
 function toggleLang() {
@@ -350,7 +395,13 @@ function toggleLang() {
     localStorage.setItem("auraguard.preferences", JSON.stringify(prefs));
   } catch { /* private mode */ }
   applyChrome();
-  if (lastLive) renderLive(lastLive);
+  if (lastPayload) renderPitch(lastPayload);
+  if (lastLive) {
+    const nav = $("guide-nav");
+    if (nav) delete nav.dataset.sig;
+    renderLive(lastLive);
+  }
+  buildToc($("guide-view") && !$("guide-view").classList.contains("hidden") ? "guide" : "live");
 }
 
 function applyTheme(theme) {
@@ -358,11 +409,10 @@ function applyTheme(theme) {
   if (dark) document.documentElement.dataset.theme = "dark";
   else delete document.documentElement.dataset.theme;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = dark ? "#171b28" : "#f7f6f3";
+  if (meta) meta.content = dark ? "#0e1611" : "#f4faf5";
   const button = $("theme-toggle");
-  const words = CHROME[docsLang] || CHROME.en;
   if (button) {
-    button.title = dark ? words.day : words.night;
+    button.title = dark ? docsT("chrome.day") : docsT("chrome.night");
     button.setAttribute("aria-label", button.title);
   }
 }
@@ -523,7 +573,7 @@ function buildToc(mode) {
   const toc = $("docs-toc");
   if (!toc) return;
   toc.replaceChildren();
-  toc.appendChild(el("p", "toc-label", "On this page"));
+  toc.appendChild(el("p", "toc-label", docsT("live.toc")));
   const nodes = mode === "guide"
     ? [...$("guide-body").querySelectorAll("h2, h3")]
     : [...document.querySelectorAll("#live-sections > .hero, #live-sections > section")];
@@ -550,16 +600,21 @@ async function openGuide(path) {
   $("guide-path").textContent = path;
   const github = $("guide-github");
   github.href = `https://github.com/Sayed-47/auraguard/blob/main/${path}`;
+  const guideNote = $("guide-source-note");
+  if (guideNote) {
+    guideNote.hidden = document.documentElement.lang !== "bn";
+    guideNote.textContent = docsT("live.guideNote");
+  }
   markActive();
   setSidebar(false);
   if (openPath !== path) {
     openPath = path;
-    $("guide-body").replaceChildren(el("p", "section-note", "Loading…"));
+    $("guide-body").replaceChildren(el("p", "section-note", docsT("live.loading")));
     let doc = guideCache.get(path);
     if (!doc) {
       const response = await fetch(`/api/docs/source?path=${encodeURIComponent(path)}`, { cache: "no-store" });
       if (!response.ok) {
-        $("guide-body").replaceChildren(el("p", "section-note", "That guide is not in the library."));
+        $("guide-body").replaceChildren(el("p", "section-note", docsT("live.missing")));
         buildToc("guide");
         return;
       }
@@ -569,7 +624,7 @@ async function openGuide(path) {
     if (openPath !== path) return;
     $("guide-body").innerHTML = renderMarkdown(doc.markdown, path);
     const title = $("guide-body").querySelector("h1");
-    if (title) document.title = `${title.textContent} — AuraGuard Docs`;
+    if (title) document.title = docsT("live.guideTitle", {name: title.textContent});
   }
   buildToc("guide");
   window.scrollTo(0, 0);
@@ -579,6 +634,8 @@ function showLive(id) {
   $("live-sections").classList.remove("hidden");
   $("guide-view").classList.add("hidden");
   openPath = "";
+  const guideNote = $("guide-source-note");
+  if (guideNote) guideNote.hidden = true;
   markActive();
   buildToc("live");
   setSidebar(false);

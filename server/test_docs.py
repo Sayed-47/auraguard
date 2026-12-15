@@ -224,9 +224,50 @@ class DocsShellTests(DocsTestCase):
         self.assertLess(page.text.find("docs-sidebar"), page.text.find('id="status-pill"'))
         self.assertLess(page.text.find('id="status-pill"'), page.text.find("docs-body"))
         css = self.client.get("/docs-assets/docs.css").text
-        self.assertIn("--accent:#1e2f62", css)
+        self.assertIn("--accent:#1f6b3a", css)
+        self.assertIn("--bg:#f4faf5", css)
+        self.assertIn("--sidebar:#1f4a2c", css)
         self.assertIn("--brand-red:#e31637", css)
+        self.assertNotIn("#1e2f62", css)
+        self.assertNotIn("#141433", css)
         self.assertNotIn("#aa563d", css)
+
+    def test_page_uses_dashboard_shape_bangla_and_bengali_font(self):
+        from docs_module import DEFAULT_PITCH
+
+        page = self.client.get("/docs").text
+        i18n_pos = page.find("/docs-assets/docs-i18n.js")
+        docs_pos = page.find("/docs-assets/docs.js")
+        self.assertGreater(i18n_pos, 0)
+        self.assertLess(i18n_pos, docs_pos)
+        self.assertIn("noto-sans-bengali.woff2", page)
+        self.assertIn('data-i18n="built.11.name"', page)
+
+        css = self.client.get("/docs-assets/docs.css").text
+        self.assertIn("--radius:16px", css)
+        self.assertIn("border-radius:30px", css)
+        self.assertIn('font-family:"Noto Sans Bengali"', css)
+        self.assertIn("unicode-range:U+0980-09FF", css)
+        self.assertIn("html[lang=bn] body{line-height:1.7}", css)
+
+        script = self.client.get("/docs-assets/docs-i18n.js")
+        self.assertEqual(script.status_code, 200)
+        text = script.text
+        self.assertIn("সারসংক্ষেপ", text)
+        self.assertIn("তৈরি নয়", text)
+        self.assertIn("Not built. A Bangla request is answered in English", text)
+        self.assertIn("They are not a Bangla clinical translation.", text)
+        for key in ("tagline", "problem", "users", "approach"):
+            value = DEFAULT_PITCH[key]
+            escaped = json.dumps(value)[1:-1]
+            self.assertTrue(value in text or escaped in text, key)
+        for feature in DEFAULT_PITCH["features"]:
+            escaped = json.dumps(feature)[1:-1]
+            self.assertTrue(feature in text or escaped in text, feature[:48])
+
+        font = self.client.get("/assets/noto-sans-bengali.woff2")
+        self.assertEqual(font.status_code, 200)
+        self.assertEqual(font.content[:4], b"wOF2")
 
     def test_guide_source_is_allowlisted(self):
         response = self.client.get("/api/docs/source", params={"path": "docs/CHRONICCARE.md"})

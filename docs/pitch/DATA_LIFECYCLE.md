@@ -77,7 +77,7 @@ Specific sources:
 - **SQLite (stdlib)** — WAL persistence for events, history, and ChronicCare rows. On Heroku the filesystem is ephemeral, so that database resets when the dyno restarts. PostgreSQL and pgvector are not used. Retrieval is lexical BM25 (the eval selects the graph chunking), not `sqlite-vec`, FTS5, FAISS, or MiniLM.
 - **Python standard library** — the entire ML stack: feature math (Goertzel, statistics), softmax training, simulator, exporters.
 - **Pillow + ffmpeg** — programmatic pitch-video rendering.
-- **Lucide** (ISC) — dashboard icon set; **Manrope** (OFL) — bundled UI font.
+- **Lucide** (ISC) — dashboard icon set; **Manrope** and **Noto Sans Bengali** (OFL) — bundled UI fonts. Bengali text uses Noto Sans Bengali; Latin text stays Manrope.
 - **Arduino-ESP32 core** — v2.0 baby and room sketches, plus the separate AI baby sketch. **Arduino Uno** — legacy room receiver only.
 - **Node.js (node:test)** — UI contract tests against real parser snapshots.
 

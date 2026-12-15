@@ -67,7 +67,7 @@ TECH_STACK = (
     ("ESP32 baby unit", "On-device feature extraction + softmax inference (C, no TFLite dependency)"),
     ("Room receiver (ESP32 v2.0 or Arduino Uno)", "Physical ACK / ARM controls, LEDs, buzzer; text-line USB logs at 115200 baud (ESP32) or 9600 baud (Uno)"),
     ("Python gateway", "FastAPI + WebSocket, pySerial, Pydantic validation, SQLite persistence"),
-    ("Browser dashboard", "Vanilla JS, self-hosted Manrope, no remote requests"),
+    ("Browser dashboard", "Vanilla JS, self-hosted Manrope and Noto Sans Bengali, no remote requests"),
     ("AI training pipeline", "Pure-stdlib Python: simulator, features, softmax trainer, host C cross-check"),
     ("ChronicCare layer", "Telemetry API, time-of-day baseline + anomaly detection, rule-based risk fusion, knowledge-base retrieval, guardrailed action cards"),
     ("Model router", "OpenAI-compatible endpoints by role with fallback to a deterministic generator; token accounting, response cache, hourly budget"),
@@ -336,7 +336,7 @@ def register_docs_routes(app: FastAPI, settings: Any) -> None:
 
     @app.get("/docs-assets/{name}")
     async def docs_asset(name: str):
-        if name not in {"docs.css", "docs.js", "docs-admin.js", "care.js"}:
+        if name not in {"docs.css", "docs.js", "docs-i18n.js", "docs-admin.js", "care.js"}:
             raise HTTPException(404, "Unknown docs asset.")
         media = "text/css" if name.endswith(".css") else "application/javascript"
         return HTMLResponse(page(name), media_type=media, headers={"Cache-Control": "no-store"})

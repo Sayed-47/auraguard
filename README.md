@@ -245,7 +245,7 @@ The interface is an original implementation informed by public visual references
 
 The overview layout (status panel, metric cards with area graphs, activity chart, quick actions) follows the "HealthRise Health Tech Dashboard" community file on Figma. It was rebuilt by hand in this codebase; no assets from that file are used.
 
-Icons are from [Lucide](https://lucide.dev) (ISC License, © Lucide Contributors). Manrope is bundled locally under its [SIL Open Font License](dist/assets/OFL-Manrope.txt), so the interface makes no remote font request.
+Icons are from [Lucide](https://lucide.dev) (ISC License, © Lucide Contributors). Manrope and Noto Sans Bengali are bundled locally under the [SIL Open Font License](dist/assets/OFL-Manrope.txt) ([Noto license](dist/assets/OFL-NotoSansBengali.txt)), so the interface makes no remote font request.
 
 Technical references: [Espressif BLE API](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/ble.html), [pySerial](https://pyserial.readthedocs.io/en/latest/shortintro.html), [FastAPI WebSockets](https://fastapi.tiangolo.com/advanced/websockets/), and Liu, Ting and Zhou, "Isolation Forest" (2008), for the anomaly detector that was implemented and evaluated.
 

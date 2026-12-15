@@ -1,9 +1,12 @@
 @charset "UTF-8";
 @font-face{font-family:Manrope;src:url('./assets/manrope-latin.woff2') format('woff2');font-style:normal;font-weight:200 800;font-display:swap}
+@font-face{font-family:"Noto Sans Bengali";src:url('./assets/noto-sans-bengali.woff2') format('woff2');font-style:normal;font-weight:100 900;font-display:swap;unicode-range:U+0980-09FF,U+200C-200D,U+25CC}
 :root{--bg:#f7f6f3;--surface:#fffefa;--surface-2:#eef0f4;--text:#232a3d;--muted:#6a7086;--subtle:#8b90a3;--border:#e2e4ea;--accent:#1e2f62;--accent-hover:#16234a;--accent-soft:#e9edf8;--green:#2f9e63;--green-soft:#e4f6ec;--amber:#c56f14;--amber-soft:#fdf0dc;--red:#d11400;--red-soft:#fdeae7;--brand-red:#e31637;--radius:17px;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Manrope,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Manrope,"Noto Sans Bengali",-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+html[lang=bn] body{line-height:1.65}
+html[lang=bn] h1,html[lang=bn] h2,html[lang=bn] .topbar-title,html[lang=bn] .brand-name{letter-spacing:0}
 button,input,select{font:inherit}
 button,a,input,select{-webkit-tap-highlight-color:transparent}
 button{color:inherit;border:0;background:none;cursor:pointer}
