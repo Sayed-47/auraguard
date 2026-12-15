@@ -24,3 +24,9 @@ firmware/tests/host_ai/*_vectors.csv
 
 # Docs module runtime data (admin token, edited config, team photos)
 server/data/
+
+# Donate a Cry audio for Roadmap A6, and ESC-50 for a later Stage 1 retrain.
+# Do not commit the wav files.
+data/donateacry_corpus/
+data/donateacry_features/
+data/esc50/

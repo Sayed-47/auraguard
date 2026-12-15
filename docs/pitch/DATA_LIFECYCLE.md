@@ -26,7 +26,7 @@ Specific sources:
 
 - **Parsers:** custom grammar for the Uno's USB logs (exact strings + `ROOM_STATUS` regex), `json.loads` for the legacy `json-v1` telemetry profile, CSV via stdlib `csv` (exports, test vectors).
 - **Cleaning / enrichment:** RSSI EMA smoothing (τ = 2.5 s) + 3 dB zone hysteresis to stop flapping; rejection of all-zero IMU frames (loose-wire signature); quantization of ADC bursts; population statistics, jerk, Goertzel band powers, tilt-angle computation as enrichment features.
-- **Schema validation:** `validate_packet()` — strict bounded validation per field (ranges, integer/boolean distinctions, packet types); Pydantic models on the control API; contract tests (`server/test_receiver_ui.cjs`, 15 Node tests, and 208 Python tests) pinning the parser grammar.
+- **Schema validation:** `validate_packet()` — strict bounded validation per field (ranges, integer/boolean distinctions, packet types); Pydantic models on the control API; contract tests (`server/test_receiver_ui.cjs`, 15 Node tests, and 210 Python tests) pinning the parser grammar.
 
 ## 4. Storage Targets
 
@@ -83,7 +83,7 @@ Specific sources:
 
 ## 10. Quality, Governance & Observability
 
-- **Data quality:** 208 Python tests and 15 Node contract tests, plus a host-compiled C++ check of detector timing and of the AI sketch's inference against Python. Bounded numeric validation everywhere. Freshness rules differ by protocol; retention caps prune old rows.
+- **Data quality:** 210 Python tests and 15 Node contract tests, plus a host-compiled C++ check of detector timing and of the AI sketch's inference against Python. Bounded numeric validation everywhere. Freshness rules differ by protocol; retention caps prune old rows.
 - **Privacy & compliance:** the alarm path does not send audio or video to a cloud model. Raw audio stays on the baby unit. The public demo replays a bench recording and does not attach hardware. Optional caregiver cards call a language model only when `AURAGUARD_LLM_API_KEY` and `AURAGUARD_LLM_MODELS` are set; the Heroku app has neither, so it serves the deterministic card. Profile ids must be pseudonyms. The knowledge base has not had a clinical review.
 - **Lineage & observability:** every alert is traceable to a classifier probability or a deterministic gate (logged on-device at 115200 baud); gateway diagnostics expose `invalid_packets`, `last_error`, receiver counters (`fall_reports`, `cry_episodes`, `acknowledgments`, `wander_reports`), and I²C fault counts.
 - **Cost & performance:** the on-device classifiers make no API call. The v2.0 boards that are flashed use threshold rules, not those classifiers. A configured language model runs inside the HTTP request and is not on the alarm path. The public demo is one Heroku dyno.

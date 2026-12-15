@@ -13,7 +13,7 @@
 | **Server AI** | Per-baby baseline and anomaly detection, explainable 0-100 risk score, retrieval over a caregiver knowledge base, guardrailed action cards, model router with fallback. |
 | **Evaluation** | One command compares alternatives for every AI component on golden cases, real sensor recordings and three language models, and the server's defaults are tested to match the result. |
 | **Demo without hardware** | Simulation mode replays real recorded sensor data through the real fall logic. The hosted site runs this way and says so on screen. |
-| **Tests** | 208 Python tests, 15 dashboard contract tests, host-compiled firmware parity checks. |
+| **Tests** | 210 Python tests, 15 dashboard contract tests, host-compiled firmware parity checks. |
 
 ![AuraGuard overview during a bench test: a latched fall alarm, live signal, sound and motion cards, and the one-minute activity chart](docs/screenshots/overview-fall-alert-bench.png)
 
@@ -123,7 +123,7 @@ One case is left failing on purpose: a simulated normal night with a single hour
 
 | Built and tested | Not built or not verified |
 | --- | --- |
-| Gateway, dashboard (English and Bangla), event history, CSV export | A cry-cause classifier (hunger, discomfort, pain); the cry model answers "is this a cry" only |
+| Gateway, dashboard (English and Bangla), event history, CSV export | A cry-cause classifier (hunger, discomfort, pain); the cry model answers "is this a cry" only (dataset, paper baseline, and leakage-free design documented in Roadmap A6; training scheduled next) |
 | On-device cry and motion classifiers with firmware parity checks | Models trained on real data; the recordings are used for testing only |
 | Telemetry API, anomaly detection, risk fusion, retrieval, guardrails, model router, pipeline trace, bullet citations, 24-hour report | PostgreSQL and vector storage; storage is SQLite and runtime retrieval is lexical |
 | Bearer token for telemetry when `AURAGUARD_API_TOKEN` or `AURAGUARD_DEVICE_TOKEN` is set; the API token also locks `POST /api/control`. Per-route rate limits. Daily call cap and, when prices are set, a daily dollar cap read from stored model calls. CRITICAL cards skip the model. One repair, then the deterministic card | The hosted app stays open until a token is set. Bangla card text, a 100-question eval, hybrid retrieval as the default, a neural entailment model, PostgreSQL, and a v2 firmware port are not built |
@@ -248,3 +248,5 @@ The overview layout (status panel, metric cards with area graphs, activity chart
 Icons are from [Lucide](https://lucide.dev) (ISC License, © Lucide Contributors). Manrope is bundled locally under its [SIL Open Font License](dist/assets/OFL-Manrope.txt), so the interface makes no remote font request.
 
 Technical references: [Espressif BLE API](https://docs.espressif.com/projects/arduino-esp32/en/latest/api/ble.html), [pySerial](https://pyserial.readthedocs.io/en/latest/shortintro.html), [FastAPI WebSockets](https://fastapi.tiangolo.com/advanced/websockets/), and Liu, Ting and Zhou, "Isolation Forest" (2008), for the anomaly detector that was implemented and evaluated.
+
+Selected for Roadmap A6 and A3, and not yet used to train anything in this repository: Tayyip Ozcan and Hafize Gungor, "Baby Cry Classification Using Structure-Tuned Artificial Neural Networks with Data Augmentation and MFCC Features", *Applied Sciences* 15(5), 2648 (2025), [doi:10.3390/app15052648](https://doi.org/10.3390/app15052648); Mohammed Hammoud, Melaku N. Getahun, Anna Baldycheva, and Andrey Somov, "Machine learning-based infant crying interpretation", *Frontiers in Artificial Intelligence* 7:1337356 (2024), [PMC10882089](https://pmc.ncbi.nlm.nih.gov/articles/PMC10882089/); Sudhathai Sirithepmontree, Nattasit Katchamat, and Sasitara Nuampa, "The application of machine learning for infant cries classification and pathological cries detection: A systematic review", *Science Progress* 109(1) (2026), [PMC12804663](https://pmc.ncbi.nlm.nih.gov/articles/PMC12804663/); the [Donate a Cry corpus](https://www.kaggle.com/datasets/warcoder/infant-cry-audio-corpus/data) (upstream [gveres/donateacry-corpus](https://github.com/gveres/donateacry-corpus); ODbL 1.0 / DbCL 1.0); the optional feature table [donateacrycorpusfeaturesdataset](https://www.kaggle.com/datasets/bhoomikavalani/donateacrycorpusfeaturesdataset); the reference notebook [classifying-infant-cry-type](https://www.kaggle.com/code/warcoder/classifying-infant-cry-type/notebook); and [ESC-50](https://github.com/karolpiczak/ESC-50) (Karol J. Piczak, ACM Multimedia 2015, CC BY-NC 3.0) as a future non-cry noise set. Their published scores are not AuraGuard results.
