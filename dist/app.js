@@ -6,6 +6,8 @@
    baby (baby unit), radio-receiver (room receiver), audio-waveform (sound),
    triangle-alert (fall), bluetooth-off (link down), bell-off (muted), etc. */
 const paths = {
+  book: '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
   wifi: '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
   mic: '<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
   bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
@@ -84,10 +86,10 @@ function home() {
 }
 
 function navLinks() {
-  return [['home','home'], ['telemetry','signal'], ['history','history'], ['settings','settings']].map(([view, symbol]) => `<a class="nav-link ${state.view === view ? 'active' : ''}" href="#${view}" data-view="${view}" ${state.view === view ? 'aria-current="page"' : ''}>${icon(symbol, 18)}<span>${AG_I18N[preferences.lang].nav[view]}</span></a>`).join('');
+  return [['home','home'], ['telemetry','signal'], ['history','history'], ['settings','settings']].map(([view, symbol]) => `<a class="nav-link ${state.view === view ? 'active' : ''}" href="#${view}" data-view="${view}" ${state.view === view ? 'aria-current="page"' : ''}>${icon(symbol, 18)}<span>${AG_I18N[preferences.lang].nav[view]}</span></a>`).join('') + `<a class="nav-link" href="./docs" target="_blank" rel="noopener">${icon('book', 18)}<span>Docs</span></a>`;
 }
 function renderShell() {
-  $('app').innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home" data-view="home" aria-label="AuraGuard home">${brand()}</a><nav class="side-nav" aria-label="Main navigation">${navLinks()}</nav><div class="side-receiver"><strong>Room receiver</strong><span id="side-receiver-status">Not connected</span><span class="side-receiver-line" id="side-receiver-line">—</span><button class="btn btn-light" data-action="setup">${icon('link', 14)}Connect</button></div></aside><div class="main-wrap"><header class="topbar"><div class="topbar-head"><div class="eyebrow">${esc(preferences.room)} · Live monitor</div><h1 class="topbar-title">${AG_I18N[preferences.lang].dash}</h1></div><div class="top-actions"><span class="header-pill" id="header-source"><span class="dot"></span><span id="header-label">Waiting</span></span><span class="date-label">${icon('calendar', 16)}${new Date().toLocaleDateString([], {day:'numeric', month:'long'})}</span><button class="icon-button" data-action="theme" aria-label="Toggle night view" title="Toggle night view">${icon('moon', 19)}</button><button class="icon-button" data-action="lang" aria-label="Switch language" title="Switch language" id="lang-toggle" style="width:auto;padding:0 10px;font-size:13px;font-weight:600">${AG_I18N[preferences.lang].actions.lang}</button></div></header><main class="content" id="main" tabindex="-1"><div id="view"></div><footer class="footer"><span>AuraGuard <span class="footer-dot">·</span> Baby monitoring</span><span id="footer-status">Waiting for a local connection</span></footer></main></div></div><nav class="mobile-nav" aria-label="Mobile navigation">${navLinks()}</nav>`;
+  $('app').innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home" data-view="home" aria-label="AuraGuard home">${brand()}</a><nav class="side-nav" aria-label="Main navigation">${navLinks()}</nav><div class="side-tools"><span class="header-pill" id="header-source"><span class="dot"></span><span id="header-label">Waiting</span></span><button class="icon-button" data-action="theme" aria-label="Toggle night view" title="Toggle night view">${icon('moon', 17)}</button><button class="icon-button" data-action="lang" aria-label="Switch language" title="Switch language">${icon('globe', 17)}</button></div><div class="side-receiver"><strong>Room receiver</strong><span id="side-receiver-status">Not connected</span><span class="side-receiver-line" id="side-receiver-line">—</span><button class="btn btn-light" id="side-connect" data-action="setup">${icon('link', 14)}Connect</button></div></aside><div class="main-wrap"><main class="content" id="main" tabindex="-1"><div id="view"></div><footer class="footer"><span>AuraGuard <span class="footer-dot">·</span> Baby monitoring</span><span id="footer-status">Waiting for a local connection</span></footer></main></div></div><nav class="mobile-nav" aria-label="Mobile navigation">${navLinks()}</nav>`;
   renderView();
 }
 function heading(title, label, action = '') {
@@ -136,7 +138,7 @@ function quick(attribute, symbol, title, hint) {
   return `<button class="quick" ${attribute}><span class="quick-icon">${icon(symbol, 18)}</span><span class="quick-copy"><strong>${title}</strong><small>${hint}</small></span>${icon('chevron', 16)}</button>`;
 }
 function quickActions() {
-  return `<section class="card quick-card"><h2>Quick actions</h2>${quick('data-action="setup"','link','Connection setup','Start or change the local gateway')}${quick('data-view="history"','history','Activity history','Search and filter recorded events')}${quick('data-action="export"','download','Export events','Download this session as CSV')}${quick('data-action="theme"','moon','Night view','Switch between light and dark')}</section>`;
+  return `<section class="card quick-card"><h2>Quick actions</h2>${quick('data-action="setup"','link','Connection setup','Start or change the local gateway')}${quick('data-view="history"','history','Activity history','Search and filter recorded events')}${quick('data-action="export"','download','Export events','Download this session as CSV')}${quick('data-action="theme"','moon','Night view','Switch between light and dark')}${quick('data-action="lang"','globe','Language','English / বাংলা')}</section>`;
 }
 function insights() {
   return `<section class="card insights-card" aria-labelledby="insights-title"><div class="card-head"><h2 id="insights-title">Session insights</h2><span class="mono subtle" id="insight-scope">—</span></div><div class="insight-stats"><div><strong id="stat-drops">—</strong><span>Link drops</span></div><div><strong id="stat-ack">—</strong><span>Avg time to ACK</span></div><div><strong id="stat-cry">—</strong><span>Avg sound alert</span></div><div><strong id="stat-beat">—</strong><span>Missed heartbeats · 1 min</span></div></div><ul class="insight-list" id="insight-list"></ul></section>`;
@@ -229,7 +231,7 @@ function settings() {
 }
 function renderView() {
   $('view').innerHTML = ({home,telemetry,history:historyView,settings})[state.view](); state.eventsFingerprint = ''; paint();
-  document.querySelectorAll('.desktop-nav, .mobile-nav').forEach(nav => {nav.innerHTML = navLinks();});
+  document.querySelectorAll('.side-nav, .mobile-nav').forEach(nav => {nav.innerHTML = navLinks();});
 }
 function navigate(view) {
   if (!validViews.includes(view)) view = 'home'; state.view = view;
@@ -278,7 +280,7 @@ function paint() {
   const hasSession = state.receivedAt > 0;
   setText('metric-armed',armedLabel); setText('metric-armed-caption',v.armed === false ? 'Alarms paused' : 'Room receiver'); if ($('metric-armed')) $('metric-armed').dataset.tone = v.armed === true ? 'green' : '';
   setText('metric-age',shortAge(v.age)); setText('metric-age-caption',v.baby && d.signals && d.signals.rssi_dbm !== null ? `${d.signals.rssi_dbm} dBm · ${d.signals.rssi_quality} signal` : 'Reported signal age');
-  setText('side-receiver-status',receiverLabel); setText('side-receiver-line',r.last_line || '—');
+  setText('side-receiver-status',receiverLabel); $('side-connect')?.classList.toggle('hidden',v.fresh); setText('side-receiver-line',r.last_line || '—');
   if ($('donut-alerts')) {
     const counters = r.counters || {}, wander = counters.wander_reports || 0, alertTotal = (counters.fall_reports || 0) + (counters.cry_episodes || 0) + wander;
     $('donut-alerts').innerHTML = donut([{value: counters.fall_reports || 0, color: '#d11400'}, {value: counters.cry_episodes || 0, color: '#f2994a'}, {value: wander, color: '#2f9e63'}], hasSession ? alertTotal : '—');

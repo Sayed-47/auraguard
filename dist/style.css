@@ -362,3 +362,14 @@ dialog::backdrop{background:#24322966;backdrop-filter:blur(4px)}
 @media(max-width:820px){.status-panel{grid-template-columns:1fr;padding:22px 20px}.status-actions{justify-content:flex-start}.metric-value strong{font-size:29px}.metric-icon{width:44px;height:44px}.feed-grid+.insights-card .insight-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.dash-side{grid-template-columns:1fr}.metric-grid{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(200px,70%);overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;margin:0 -4px;scrollbar-width:thin}.metric{scroll-snap-align:start}.status-card,.chart-card,.devices-card,.session-card,.quick-card,.insights-card{padding:18px 16px}.status-copy h3{font-size:19px}.status-facts{grid-template-columns:1fr}.status-actions .btn{flex:1}.chart-wrap{height:220px}.date-label{display:none}}
 @media(prefers-reduced-motion:reduce){.metric:hover{transform:none}}
+/* No top bar: status, theme and language live in the sidebar. */
+.sidebar{overflow-y:auto;scrollbar-width:none}
+.side-nav{flex-shrink:0}
+.side-tools{display:flex;align-items:center;gap:8px;margin:18px 4px 14px;padding-top:16px;border-top:1px solid #ffffff22}
+.side-tools .header-pill{flex:1;min-width:0;background:#ffffff14;border-color:#ffffff22;color:#d6e7da;padding:8px 11px;overflow:hidden}
+.side-tools .header-pill[data-tone=green]{color:#8be0a8}.side-tools .header-pill[data-tone=red]{color:#ffa399}
+.side-tools .icon-button{width:34px;height:34px;flex-shrink:0;background:#ffffff14;border-color:#ffffff22;color:#e6f1e9}
+.side-tools .icon-button:hover{background:#ffffff2b;color:#fff}
+.side-receiver{margin-top:auto;flex-shrink:0}
+.content{padding-top:26px}
+@media(max-height:760px) and (min-width:721px){.content{padding-top:18px}.dash,.dash-main,.dash-side{gap:16px}.status-card{padding:16px 20px 18px}.status-panel{margin-top:12px;padding:18px 22px}.status-panel .status-symbol{width:54px;height:54px}.status-copy h3{font-size:20px}.metric{padding:16px 18px 0}.metric-icon{width:44px;height:44px}.metric-value{margin-top:10px;min-height:36px}.metric-value strong{font-size:29px}.spark{height:58px;margin-top:6px;width:calc(100% + 36px);margin-left:-18px;margin-right:-18px}.sidebar{padding-top:18px}.sidebar .brand{margin-bottom:20px}.side-nav .nav-link{padding:10px 16px}.side-tools{margin-top:12px}}
