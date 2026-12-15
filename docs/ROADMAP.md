@@ -48,7 +48,7 @@ Not done: the classifiers are **not** in the v2.0 sketches (`firmware/esp32_*_v2
 | Pipeline | `build_context` then `generate` in `triage.py` | A fixed sequence of function calls, run synchronously inside the HTTP request. Each response carries a `trace` (`context`, `anomaly`, `risk`, `screen_note`, `retrieve`, then `model_call` / `validate` or `fallback`) and the demo page draws it. No queue. |
 | Live event bridge | `CareService.bridge_event` in `api.py` | Receiver events become telemetry rows. |
 | Simulation mode | `server/sim.py` | Replays the recordings through the fall logic. |
-| Second assistant | `server/ai/rag.py` (`/api/ask`) | Still its own HTTP client, not the care router. A question that tries to override the instructions is dropped. A model answer that names a medicine or a diagnosis falls back to the extractive answer. |
+| Grounded assistant | `server/ai/rag.py` (`/api/ask`) | Uses the care `ModelRouter` and its call log when a model is configured. Otherwise it quotes the retrieved text. A question that tries to override the instructions is dropped. A model answer that names a medicine or a diagnosis falls back to the quote. `AURAGUARD_ASK_LLM_URL` remains only for a generate-style endpoint when the router is not configured. Covered by unit tests, not by a new eval suite. |
 | Agent access | `server/mcp_server.py`, `server/mcp_tools.py` | Receiver status, events, and docs search, plus `get_risk_summary`, `get_action_card`, `get_24h_report`, and `get_eval_summary`. The care tools run the deterministic card on a labelled synthetic scenario. |
 | Notifier | `server/care/notify.py` | Off unless `NOTIFICATIONS_ENABLED` is true. The message is the tier, headline, first step, and disclaimer. The same tier and headline are not repeated for 15 minutes. No real channel is connected. |
 | Continuous integration | `.github/workflows/ci.yml` | Green on branch `fail-safe-cards`, run 49134944215: Python tests, Node tests, the eval smoke run, and a boot check of `/healthz`. `main` picks this up when the branch is merged. |
@@ -211,13 +211,6 @@ Each card has: why, files, steps, and "done when". Sizes: S is under a day, M is
 - **Files:** `evals/golden_cases.json`, `evals/run_eval.py`.
 - **Steps:** assert every statement in every golden card case has a citation or an explicit none.
 - **Done when:** the eval report shows that check. Unit tests already require a bullet id on every sentence of the deterministic fall card, and `SS-01` on the first safe-sleep step.
-
-#### R7. One assistant, not two (M)
-
-- **Why:** `/api/ask` now drops a question that tries to override its instructions, and a model answer that names a medicine or a diagnosis falls back to the extractive answer. It still has its own HTTP client and its own call log.
-- **Files:** `server/ai/rag.py`, `server/care/router.py`.
-- **Steps:** make `GroundedAssistant` call `ModelRouter.chat_json` and share the call log. Add golden questions.
-- **Done when:** one router and one call log cover both the cards and `/api/ask`.
 
 #### R8. Bangla cards (M)
 

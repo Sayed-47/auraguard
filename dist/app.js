@@ -48,7 +48,7 @@ const state = {
   view: validViews.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home',
   snapshot: ReceiverProfile.empty(), connected: false, receivedAt: 0, backendUrl: '',
   ws: null, reconnectTimer: null, generation: 0, connecting: false, lastError: '',
-  events: [], eventsFingerprint: '', filter: 'all', search: '', browserSound: false, audio: null, toastTimer: null
+  events: [], eventsFingerprint: '', filter: 'all', search: '', browserSound: false, audio: null, toastTimer: null, simulation: null
 };
 const live = () => ReceiverProfile.view(state.snapshot, state.connected, state.receivedAt);
 const pill = (label, color = 'gray') => `<span class="pill ${color}"><span class="dot"></span>${esc(label)}</span>`;
@@ -81,8 +81,11 @@ function donut(segments, centerText, size = 78) {
 
 
 
+function assistantCard() {
+  return `<section class="card assistant-card" aria-labelledby="assistant-title"><div class="card-head"><h2 id="assistant-title">Care assistant</h2><span class="mono subtle" id="assistant-model">Grounded</span></div><p class="small-note" id="assistant-models">Ask from the docs and recent events, or build a caregiver card from this session.</p><form id="ask-form" class="ask-row"><input id="ask-question" type="text" maxlength="500" placeholder="Was there a fall? How does the cry classifier reject fan noise?" aria-label="Question for the assistant"><button class="btn btn-primary" type="submit">Ask</button></form><p class="assistant-answer" id="ask-answer"></p><ul class="assistant-cites" id="ask-citations"></ul><div class="card-actions"><button class="btn" type="button" data-action="care-card">Caregiver card for this session</button></div><div id="care-live"></div></section>`;
+}
 function home() {
-  return `<div class="dash"><div class="dash-main">${hero()}${metricCards()}${chartCard()}<section class="card activity-card"><div class="card-head"><h2>Recent activity</h2><a class="text-link" href="#history" data-view="history">View all ${icon('arrow', 14)}</a></div><div id="recent-events"></div></section></div><aside class="dash-side">${devices()}${sessionCard()}${insights()}${quickActions()}</aside></div>`;
+  return `<div class="dash"><div class="dash-main">${hero()}${metricCards()}${chartCard()}${assistantCard()}<section class="card activity-card"><div class="card-head"><h2>Recent activity</h2><a class="text-link" href="#history" data-view="history">View all ${icon('arrow', 14)}</a></div><div id="recent-events"></div></section></div><aside class="dash-side">${devices()}${sessionCard()}${insights()}${quickActions()}</aside></div>`;
 }
 
 function navLinks() {
@@ -214,7 +217,7 @@ function paintSignals(v) {
     const waiting = on ? '' : d.protocol !== 'esp32-room-v2' ? 'Live graphs need the ESP32 room unit (gateway protocol esp32-room-v2).'
       : v.baby ? 'The baby unit is linked but sends no readings. Flash firmware/esp32_baby_unit_v2 to see them.' : 'Waiting for readings from the baby unit.';
     setText('chart-empty', LiveSignals.store.samples.length ? '' : waiting);
-    setText('signal-note', state.simulated ? 'Replayed recording: motion is recorded sensor data. The recording has no sound level or signal strength.' : LiveSignals.store.samples.length ? waiting : '');
+    setText('signal-note', state.simulated ? 'Simulation: motion is recorded sensor data; sound level is synthetic audio and signal strength is a scripted model.' : LiveSignals.store.samples.length ? waiting : '');
   }
   LiveSignals.start();
 }
@@ -298,9 +301,44 @@ function paint() {
   const error = state.lastError || d.diagnostics.last_error || ''; setText('feed-error',error); setText('settings-error',error);
   setText('settings-gateway',v.gateway ? 'Connected' : 'Not connected'); setText('settings-receiver',receiverLabel); setText('settings-baby',babyLabel); setText('settings-port',d.connection.port || 'Not connected');
   const roomV2 = d.protocol === 'esp32-room-v2'; setText('receiver-kind',roomV2 ? 'ESP32 · USB' : 'Arduino Uno · USB'); setText('feed-baud',roomV2 ? '115200 baud' : '9600 baud'); setText('settings-baud',roomV2 ? '115200' : '9600'); paintSignals(v);
-  document.querySelectorAll('[data-room]').forEach(element => {element.textContent = preferences.room;});
+  document.querySelectorAll('[data-room]').forEach(element => {element.textContent = preferences.room;}); paintAssistant();
   const fingerprint = state.events.map(e => `${e.id}:${e.acknowledged}`).join('|') || 'empty';
   if (state.eventsFingerprint !== fingerprint || state.eventsFingerprint === '') {if ($('recent-events')) $('recent-events').innerHTML = recentEvents(); paintHistory(); state.eventsFingerprint = fingerprint || 'empty';}
+}
+function paintAssistant() {
+  const sim = state.simulation;
+  if (!$('assistant-models')) return;
+  if (!sim || !sim.active) {setText('assistant-models', 'Ask from the project docs and recent events. The caregiver card uses this gateway’s stored events. Without a model key, answers are quoted and the card is written by the deterministic generator.'); return;}
+  const ranked = sim.motion_probs ? Object.entries(sim.motion_probs).sort((a, b) => b[1] - a[1])[0] : null;
+  const cry = typeof sim.cry_prob === 'number' ? ` Cry model ${Math.round(sim.cry_prob * 100)}%.` : '';
+  const motion = ranked ? ` Motion model: ${ranked[0]} ${Math.round(ranked[1] * 100)}%.` : '';
+  setText('assistant-models', `Simulation, no hardware. Replaying ${sim.activity}.${motion}${cry} In the graphs, motion is the recording; sound level is synthetic and signal strength is scripted.`);
+}
+async function askQuestion() {
+  const input = $('ask-question'); if (!input || !state.backendUrl) return;
+  const question = input.value.trim(); if (!question) return;
+  setText('ask-answer', 'Searching the docs and recent events…'); setText('assistant-model', '…'); if ($('ask-citations')) $('ask-citations').replaceChildren();
+  try {
+    const response = await fetch(`${state.backendUrl}/api/ask`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({question}), signal: AbortSignal.timeout(20000)});
+    const data = await response.json();
+    if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'The assistant could not answer.');
+    setText('ask-answer', data.answer || '');
+    setText('assistant-model', data.model === 'extractive' ? 'Quoted, no generative model' : data.model === 'guardrail' ? 'Blocked' : `Model ${data.model}`);
+    const list = $('ask-citations');
+    if (list) list.innerHTML = (data.citations || []).slice(0, 4).map(item => `<li>${esc(item.source)} — ${esc(item.heading)}</li>`).join('');
+  } catch (error) {setText('ask-answer', error.message); setText('assistant-model', 'Grounded');}
+}
+async function loadCareCard() {
+  const box = $('care-live'); if (!box || !state.backendUrl) return;
+  box.textContent = 'Scoring this session…';
+  try {
+    const response = await fetch(`${state.backendUrl}/api/v1/triage/summary`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({baby_profile_id: 'anon_infant_demo', window_hours: 24, mode: 'deterministic'}), signal: AbortSignal.timeout(20000)});
+    const data = await response.json();
+    if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'The care card could not be built.');
+    const card = data.card || {};
+    const steps = (card.caregiver_next_steps || []).map(item => `<li>${esc(item)}</li>`).join('');
+    box.innerHTML = `<p class="assistant-answer"><strong>${esc(card.severity_tier)} · ${esc(data.risk && data.risk.risk_score)}/100</strong> — ${esc(card.headline)}</p><p class="small-note">${esc(card.pattern_analysis)}</p><ul class="assistant-cites">${steps}</ul><p class="small-note">${esc(data.model_id)}. The tier is from the rules, not a model. ${esc(card.disclaimer)}</p>`;
+  } catch (error) {box.textContent = error.message;}
 }
 function toast(message) {setText('toast',message); $('toast').classList.add('show'); clearTimeout(state.toastTimer); state.toastTimer = setTimeout(() => $('toast').classList.remove('show'),4300);}
 function beep() {
@@ -342,7 +380,8 @@ function paintSimulation(sim) {
 }
 function receive(raw,initial = false) {
   paintSimulation(raw && raw.simulation);
-  const fresh = ReceiverProfile.normalize(raw); state.simulated = !!(raw && raw.simulation && raw.simulation.active); LiveSignals.ingest(fresh.signals);
+  state.simulation = raw && raw.simulation ? raw.simulation : null;
+  const fresh = ReceiverProfile.normalize(raw); state.simulated = !!(state.simulation && state.simulation.active); LiveSignals.ingest(fresh.signals);
   const sessionChanged = state.snapshot.receiver.session_started_at && state.snapshot.receiver.session_started_at !== fresh.receiver.session_started_at;
   if (sessionChanged) state.events = [];
   const prior = new Set(state.events.map(e => e.id));
@@ -357,8 +396,8 @@ function scheduleReconnect(generation) {clearTimeout(state.reconnectTimer); stat
 function openSocket(generation) {
   const url = new URL('/ws',state.backendUrl); url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'; const socket = new WebSocket(url); state.ws = socket;
   socket.onmessage = event => {if (generation !== state.generation || state.ws !== socket) return; try {receive(JSON.parse(event.data));} catch (error) {state.lastError = error.message; state.connected = false; paint(); socket.close();}};
-  socket.onclose = () => {if (generation !== state.generation || state.ws !== socket) return; state.connected = false; paint(); scheduleReconnect(generation);};
-  socket.onerror = () => {if (state.ws === socket) {state.connected = false; paint();}};
+  socket.onclose = () => {if (generation !== state.generation || state.ws !== socket) return; state.ws = null; scheduleReconnect(generation);};
+  socket.onerror = () => {if (state.ws === socket) socket.close();};
 }
 async function connectGateway(quiet = false) {
   if (!state.backendUrl) {setupDialog(); return;}
@@ -366,7 +405,7 @@ async function connectGateway(quiet = false) {
   try {
     const response = await fetch(`${state.backendUrl}/api/status`,{cache:'no-store',signal:AbortSignal.timeout(4500)}); if (!response.ok) throw new Error('Local gateway unavailable.'); const raw = await response.json(); if (generation !== state.generation) return;
     receive(raw,true); openSocket(generation); refreshEvents(generation); if (!quiet) toast('Connected to the local gateway.');
-  } catch (error) {if (generation !== state.generation) return; state.connected = false; state.lastError = error.message; paint(); scheduleReconnect(generation); if (!quiet) toast(error.message);}
+  } catch (error) {if (generation !== state.generation) return; state.connected = false; state.lastError = error.message; paint(); if (state.hosted && !state.receivedAt && (state.failures = (state.failures || 0) + 1) >= 5) {state.backendUrl = ''; return;} scheduleReconnect(generation); if (!quiet) toast(error.message);}
   finally {if (generation === state.generation) state.connecting = false;}
 }
 function exportEvents() {
@@ -379,13 +418,14 @@ document.addEventListener('click',event => {
   const nav = event.target.closest('[data-view]'); if (nav) {event.preventDefault(); navigate(nav.dataset.view); return;}
   const filter = event.target.closest('[data-filter]'); if (filter) {state.filter = filter.dataset.filter; document.querySelectorAll('[data-filter]').forEach(button => {const active = button.dataset.filter === state.filter; button.classList.toggle('active',active); button.setAttribute('aria-pressed',active);}); paintHistory(); return;}
   const action = event.target.closest('[data-action]'); if (!action || action.disabled) return;
-  switch (action.dataset.action) {case 'setup': setupDialog(); break; case 'close-dialog': $('dialog').close(); break; case 'theme': switchTheme(); break; case 'lang': switchLang(); break; case 'sound': state.browserSound = !state.browserSound; action.setAttribute('aria-checked',state.browserSound); if (state.browserSound) beep(); break; case 'export': exportEvents(); break; case 'reconnect': connectGateway(); break;}
+  switch (action.dataset.action) {case 'setup': setupDialog(); break; case 'close-dialog': $('dialog').close(); break; case 'theme': switchTheme(); break; case 'lang': switchLang(); break; case 'sound': state.browserSound = !state.browserSound; action.setAttribute('aria-checked',state.browserSound); if (state.browserSound) beep(); break; case 'export': exportEvents(); break; case 'reconnect': connectGateway(); break; case 'care-card': loadCareCard(); break;}
 });
 document.addEventListener('input',event => {if (event.target.id === 'event-search') {state.search = event.target.value; paintHistory();}});
-document.addEventListener('submit',event => {if (event.target.id !== 'preferences-form') return; event.preventDefault(); preferences.room = $('room-name').value.trim() || 'Baby’s room'; preferences.hour12 = $('time-format').value === 'true'; savePreferences(); state.eventsFingerprint = ''; paint(); toast('Preferences saved.');});
+document.addEventListener('submit',event => {if (event.target.id === 'ask-form') {event.preventDefault(); askQuestion(); return;} if (event.target.id !== 'preferences-form') return; event.preventDefault(); preferences.room = $('room-name').value.trim() || 'Baby’s room'; preferences.hour12 = $('time-format').value === 'true'; savePreferences(); state.eventsFingerprint = ''; paint(); toast('Preferences saved.');});
 window.addEventListener('hashchange',() => {const view = location.hash.slice(1); if (view !== state.view) navigate(view);});
 document.addEventListener('visibilitychange',() => {if (!document.hidden) {paint(); if (state.backendUrl && !state.connected && !state.connecting) connectGateway(true);}});
 document.documentElement.dataset.theme = preferences.theme; renderShell();
 setInterval(() => {if (state.connected && Date.now() - state.receivedAt >= 6000) {state.connected = false; if (state.ws) state.ws.close();} paint();},1000);
 const localHost = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname) || location.hostname.endsWith('.local');
-if (localHost && location.hostname !== 'terminal.local') {state.backendUrl = location.origin; connectGateway(true);}
+/* The page is served by its own gateway, locally or hosted, so try that origin. A host with no gateway behind it is given up on after a few tries. */
+if (/^https?:$/.test(location.protocol) && location.hostname !== 'terminal.local') {state.backendUrl = location.origin; state.hosted = !localHost; connectGateway(true);}

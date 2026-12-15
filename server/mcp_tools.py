@@ -146,7 +146,11 @@ class ToolBox:
             raise ValueError("limit must be an integer between 1 and 12")
         assistant = getattr(self, "_assistant", None)
         if assistant is None:
-            assistant = GroundedAssistant(docs_root=self._docs_root)
+            try:
+                from server.care.router import ModelRouter
+            except ImportError:
+                from care.router import ModelRouter
+            assistant = GroundedAssistant(docs_root=self._docs_root, router=ModelRouter())
             self._assistant = assistant
         return assistant.answer(question, events=self.monitor.store.events(200), limit=limit)
 

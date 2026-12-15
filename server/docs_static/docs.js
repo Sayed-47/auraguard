@@ -90,10 +90,11 @@ function renderPitch(payload) {
 }
 
 function renderLive(live) {
+  lastLive = live;
   const pill = $("status-pill");
   const status = (live.connection && live.connection.status) || "offline";
   pill.dataset.tone = toneForStatus(status);
-  $("status-text").textContent = status === "connected" ? "receiver live" : status;
+  $("status-text").textContent = statusLabel(status);
 
   const chips = $("hero-chips");
   chips.replaceChildren(
@@ -301,6 +302,57 @@ function markActive() {
   });
 }
 
+const CHROME = {
+  en: {start: "Start", overview: "Overview", pitch: "Pitch", features: "Features", product: "Product", architecture: "Architecture", ai: "On-device AI", care: "ChronicCare", evals: "Evaluation", gateway: "This gateway", live: "Live data", api: "API reference", team: "Team", guidesLabel: "Guides", search: "Search docs", dashboard: "Open dashboard", menu: "Menu", night: "Night view", day: "Day view"},
+  bn: {start: "শুরু", overview: "সারসংক্ষেপ", pitch: "ধারণা", features: "বৈশিষ্ট্য", product: "পণ্য", architecture: "কাঠামো", ai: "ডিভাইসের এআই", care: "কেয়ার", evals: "মূল্যায়ন", gateway: "এই গেটওয়ে", live: "লাইভ ডেটা", api: "এপিআই", team: "দল", guidesLabel: "গাইড", search: "ডক খুঁজুন", dashboard: "ড্যাশবোর্ড খুলুন", menu: "মেনু", night: "নাইট ভিউ", day: "ডে ভিউ"},
+};
+let docsLang = "en";
+let lastLive = null;
+
+function readPrefs() {
+  try { return JSON.parse(localStorage.getItem("auraguard.preferences") || "{}") || {}; }
+  catch { return {}; }
+}
+
+function statusLabel(status) {
+  if (docsLang !== "bn") return status === "connected" ? "receiver live" : status;
+  return {connected: "রিসিভার লাইভ", waiting: "অপেক্ষা", stale: "পুরনো", offline: "অফলাইন"}[status] || status;
+}
+
+function applyChrome() {
+  const words = CHROME[docsLang] || CHROME.en;
+  document.documentElement.lang = docsLang;
+  document.querySelectorAll("[data-chrome]").forEach((node) => {
+    const value = words[node.dataset.chrome];
+    if (value) node.textContent = value;
+  });
+  const search = $("docs-search");
+  if (search) search.placeholder = words.search;
+  const note = $("docs-lang-note");
+  if (note) {
+    note.hidden = docsLang !== "bn";
+    note.textContent = "গাইডের মূল লেখা ইংরেজিতেই আছে। ক্লিনিক্যাল অনুবাদ এখনো যোগ করা হয়নি।";
+  }
+  const langBtn = $("lang-toggle");
+  if (langBtn) {
+    langBtn.textContent = docsLang === "bn" ? "EN" : "বাং";
+    langBtn.title = docsLang === "bn" ? "English" : "বাংলা";
+    langBtn.setAttribute("aria-label", langBtn.title);
+  }
+  applyTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+}
+
+function toggleLang() {
+  docsLang = docsLang === "bn" ? "en" : "bn";
+  try {
+    const prefs = readPrefs();
+    prefs.lang = docsLang;
+    localStorage.setItem("auraguard.preferences", JSON.stringify(prefs));
+  } catch { /* private mode */ }
+  applyChrome();
+  if (lastLive) renderLive(lastLive);
+}
+
 function applyTheme(theme) {
   const dark = theme === "dark";
   if (dark) document.documentElement.dataset.theme = "dark";
@@ -308,7 +360,11 @@ function applyTheme(theme) {
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.content = dark ? "#171b28" : "#f7f6f3";
   const button = $("theme-toggle");
-  if (button) button.textContent = dark ? "Day view" : "Night view";
+  const words = CHROME[docsLang] || CHROME.en;
+  if (button) {
+    button.title = dark ? words.day : words.night;
+    button.setAttribute("aria-label", button.title);
+  }
 }
 
 function toggleTheme() {
@@ -539,6 +595,9 @@ function route() {
 }
 
 $("theme-toggle").addEventListener("click", toggleTheme);
+$("lang-toggle").addEventListener("click", toggleLang);
+docsLang = readPrefs().lang === "bn" ? "bn" : "en";
+applyChrome();
 $("docs-menu").addEventListener("click", () => setSidebar(!$("docs-sidebar").classList.contains("open")));
 $("docs-backdrop").addEventListener("click", () => setSidebar(false));
 $("docs-nav").addEventListener("click", (event) => {

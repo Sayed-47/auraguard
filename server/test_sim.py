@@ -57,11 +57,26 @@ class SimulationTests(unittest.TestCase):
         transport.step()  # boot, then the first second of the REST recording
         self.assertEqual(len(transport.pending_telemetry), 4)
         for line in transport.pending_telemetry:
-            self.assertRegex(line, r"^T,\d{2,4},,$")  # acceleration only: no sound level, no signal strength
+            self.assertRegex(line, r"^T,\d{2,4},\d{1,4},-\d{2}$")
             self.assertTrue(monitor.ingest_line(f"[BLE RX] {line}"))
         sample = monitor.snapshot()["signals"]["samples"][-1]
         self.assertAlmostEqual(sample[1], 1.0, delta=0.15)  # at rest the recording reads about 1 g
-        self.assertEqual(sample[2:], [None, None])
+        self.assertLess(sample[2], 650)            # synthetic room noise stays under the cry alert level
+        self.assertTrue(-70 <= sample[3] <= -45)   # scripted signal strength
+
+    def test_cry_phase_reports_loud_synthetic_audio_and_link_fades_before_loss(self):
+        monitor = Monitor(Store(":memory:"), protocol="esp32-room-v2")
+        transport = SimulatedTransport(monitor)
+        loudest, weakest = 0, 0
+        while transport.loops == 0:
+            transport.step()
+            for line in transport.pending_telemetry:
+                _, _, swing, rssi = line.split(",")
+                if transport.kind == "cry":
+                    loudest = max(loudest, int(swing))
+                weakest = min(weakest, int(rssi))
+        self.assertGreater(loudest, 650)
+        self.assertLess(weakest, -75)
 
     def test_falls_come_only_from_impact_recordings(self):
         monitor = Monitor(Store(":memory:"), protocol="esp32-room-v2")

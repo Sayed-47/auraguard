@@ -17,11 +17,14 @@ interleaved so a matching event always competes fairly with long doc chunks.
 - **Extractive (default, zero dependencies):** the answer names its sources
   and quotes them. No generative model, no hallucination surface, no network
   calls — everything stays on the machine.
-- **LLM-grounded (optional):** set `AURAGUARD_ASK_LLM_URL` (e.g.
-  `http://localhost:11434/api/generate` for Ollama) and `AURAGUARD_ASK_MODEL`.
-  The retrieved context is injected into a strict prompt (answer only from
-  the context, cite as [n], never give medical advice). Any LLM failure falls
-  back to the extractive answer.
+- **LLM-grounded (optional):** the gateway passes the care `ModelRouter`, so
+  `AURAGUARD_LLM_API_KEY` and `AURAGUARD_LLM_MODELS` cover questions and
+  action cards, including the hourly and daily budgets and the `model_calls`
+  log. The model must return JSON `{"answer": "..."}` from the retrieved
+  context, citing as [n], with no medical advice. A failure, or an answer
+  that names a medicine or a diagnosis, falls back to the extractive answer.
+  `AURAGUARD_ASK_LLM_URL` and `AURAGUARD_ASK_MODEL` (Ollama `/api/generate`)
+  are used only when that router is not configured.
 
 Every response includes `citations` (source, heading, snippet, score) so the
 answer is verifiable — judges and parents alike.

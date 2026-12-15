@@ -14,8 +14,12 @@ What drives it:
   (``server/ai/replay.py``). A FALL line is emitted only when that logic
   decides one, never on a script. The same samples are also reported as the
   baby unit's ``T`` telemetry lines (peak acceleration four times a second),
-  so the dashboard traces show the recording. No sound level or signal
-  strength is reported, because the recordings contain neither.
+  so the dashboard graphs show the recording.
+- **Sound level** in those lines is synthetic: quiet room noise between cries,
+  and the peak-to-peak swing of the synthetic cry audio during a cry. While a
+  cry plays, the lying-down recording supplies the acceleration.
+- **Signal strength** in those lines is a scripted model: steady with small
+  noise, fading in the seconds before the scripted link loss.
 - **Cry episodes** are synthetic audio windows scored by the shipped cry
   classifier; CRY is sent only if the classifier's probability passes the
   firmware threshold.
@@ -55,7 +59,8 @@ ACK_DELAY_SECONDS = 8
 EVENT_MARKER = " [simulation: replayed recording, no hardware attached]"
 SOURCE = (
     "Recorded MPU6050 bench data (data/recordings/imu_bench_50hz.csv) replayed through the baby unit's fall logic "
-    "and motion classifier. Cry episodes are synthetic audio scored by the cry classifier. Link loss and ACK are scripted."
+    "and motion classifier. Cry episodes are synthetic audio scored by the cry classifier. Link loss and ACK are scripted. "
+    "In the graphs, motion is the recording; sound level is synthetic audio and signal strength is a scripted model."
 )
 PLAYLIST = (
     ("imu", "REST"), ("imu", "LYING_DOWN"), ("cry", 6), ("imu", "SITTING"), ("imu", "STANDING"), ("imu", "WALKING"),
@@ -68,6 +73,7 @@ class SimulatedTransport:
         self.monitor = monitor
         self.speed = speed
         self.rng = random.Random(seed)
+        self.display_rng = random.Random(seed + 1)  # separate stream, so display values never change what the models see
         self.recordings = load_recordings()
         self.engine = FallReplay()
         self.cry_model = load_model(MOTION_WEIGHTS.with_name("cry.json"))
@@ -87,6 +93,22 @@ class SimulatedTransport:
 
     def _line(self, text: str) -> None:
         self.monitor.ingest_line(text)
+
+    def _rssi(self) -> int:
+        """Scripted link strength in dBm: steady, fading over the 4 s before a scripted link loss."""
+        following = PLAYLIST[(self.index + 1) % len(PLAYLIST)][0]
+        remaining = self._length() - self.second
+        fade = (5 - remaining) * 7 if following == "link_loss" and remaining <= 4 else 0
+        return max(-95, min(-40, round(self.display_rng.gauss(-58, 2.5)) - fade))
+
+    def _telemetry(self, second: list, swings: list[int]) -> None:
+        """Queue the four T lines for one second: recorded acceleration, the given mic swings, scripted RSSI."""
+        quarter = max(1, len(second) // 4)
+        for index in range(4):
+            window = [magnitude(sample) for sample in second[index * quarter:(index + 1) * quarter]]
+            if window:  # the firmware reports the sample furthest from 1 g in each 250 ms
+                peak = round(max(window, key=lambda g: abs(g - 1.0)) * 100)
+                self.pending_telemetry.append(f"T,{peak},{min(4095, swings[index])},{self._rssi()}")
 
     def _advance(self) -> None:
         self.index += 1
@@ -123,11 +145,7 @@ class SimulatedTransport:
         if self.kind == "imu":
             samples = self.recordings[self.argument]
             second = samples[self.second * SAMPLES_PER_SECOND:(self.second + 1) * SAMPLES_PER_SECOND]
-            quarter = max(1, len(second) // 4)
-            for start in range(0, quarter * 4, quarter):
-                window = [magnitude(sample) for sample in second[start:start + quarter]]
-                if window:  # the firmware reports the sample furthest from 1 g in each 250 ms
-                    self.pending_telemetry.append(f"T,{round(max(window, key=lambda g: abs(g - 1.0)) * 100)},,")
+            self._telemetry(second, [max(5, min(90, round(self.display_rng.gauss(28, 8)))) for _ in range(4)])
             for sample in second:
                 self.sample = sample
                 decision = self.engine.feed(sample)
@@ -137,6 +155,11 @@ class SimulatedTransport:
                         self.fall_pending, self.ack_in = True, ACK_DELAY_SECONDS
             self.motion_probs = self.engine.classify()
         elif self.kind == "cry":
+            lying = self.recordings["LYING_DOWN"]
+            start = (self.second * SAMPLES_PER_SECOND) % max(1, len(lying) - SAMPLES_PER_SECOND)
+            bursts = simulate_audio_window(1, self.display_rng)  # 8 bursts of raw ADC counts
+            swings = [round(max(max(burst) - min(burst) for burst in bursts[index:index + 2])) for index in range(0, 8, 2)]
+            self._telemetry(lying[start:start + SAMPLES_PER_SECOND], swings)
             if self.second == 0:
                 self.cry_prob = self.cry_model.predict_proba(audio_window_features(simulate_audio_window(1, self.rng)))[1]
                 self.cry_active = self.cry_prob >= CRY_PROB_ALERT

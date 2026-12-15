@@ -4,12 +4,17 @@ The retrieval side is the project's own BM25 index (variable-size Markdown
 chunks). On top of that, :class:`GroundedAssistant` answers natural-language
 questions two ways:
 
-- With an LLM when one is configured (``AURAGUARD_ASK_LLM_URL`` +
-  ``AURAGUARD_ASK_MODEL``, OpenAI/Ollama-compatible ``/api/generate``) — the
-  retrieved context is injected into a strict grounded prompt.
-- Without one (default): an honest extractive composition — the answer names
-  its sources and quotes them instead of inventing prose. No hallucination
-  surface, no external calls, baby data never leaves the machine.
+- With the care layer's model router when one is passed in and configured
+  (``AURAGUARD_LLM_API_KEY`` and ``AURAGUARD_LLM_MODELS``). The call is the
+  same ``ModelRouter.chat_json`` the action cards use, so it shares that
+  router's budget and call log. The model must answer as JSON
+  ``{"answer": "..."}`` from the retrieved context only.
+- With a separate generate endpoint only when no router is available:
+  ``AURAGUARD_ASK_LLM_URL`` + ``AURAGUARD_ASK_MODEL`` (Ollama's
+  ``/api/generate``).
+- Without either (default): an honest extractive composition — the answer
+  names its sources and quotes them. A model failure, or an answer that names
+  a medicine or a diagnosis, uses this same quote.
 
 Every answer carries citations (source + heading + snippet) so judges and
 users can verify it. Recent receiver events are indexed as documents on each
@@ -48,11 +53,12 @@ def _event_to_doc(event: dict[str, Any]) -> str:
 
 
 class GroundedAssistant:
-    def __init__(self, docs_root: Path | None = None, llm_url: str | None = None, llm_model: str | None = None):
+    def __init__(self, docs_root: Path | None = None, llm_url: str | None = None, llm_model: str | None = None, router: Any | None = None):
         self._docs_root = docs_root or PROJECT_ROOT
         self._index: Bm25Index | None = None
         self.llm_url = llm_url if llm_url is not None else os.getenv("AURAGUARD_ASK_LLM_URL", "")
         self.llm_model = llm_model if llm_model is not None else os.getenv("AURAGUARD_ASK_MODEL", "")
+        self.router = router  # care.router.ModelRouter when the gateway has one; shares its call log
 
     def _docs_index(self) -> Bm25Index:
         if self._index is None:
@@ -91,6 +97,41 @@ class GroundedAssistant:
     def _llm_available(self) -> bool:
         return bool(self.llm_url and self.llm_model)
 
+    def _context_block(self, contexts: list[dict]) -> str:
+        return "\n\n".join(
+            f"[{i + 1}] {c['source']} — {c['heading']}\n{c['snippet']}" for i, c in enumerate(contexts)
+        )[:MAX_LLM_CONTEXT_CHARS]
+
+    def _accept(self, text: str, model: str, contexts: list[dict]) -> dict[str, Any] | None:
+        _, output_violations = _care_guardrails()
+        if text and not output_violations({"headline": "", "pattern_analysis": text, "caregiver_next_steps": [], "pediatrician_red_flags": []}):
+            return {"answer": text, "citations": contexts, "model": model}
+        return None
+
+    def _from_router(self, question: str, contexts: list[dict]) -> dict[str, Any] | None:
+        router = self.router
+        if router is None or not getattr(router, "available", False):
+            return None
+        system = (
+            "You are the AuraGuard assistant. Answer ONLY from the numbered context. "
+            "If the context does not cover the question, say so plainly. Cite sources as [n]. "
+            "Never give medical advice, a diagnosis, a medicine, or a dose. "
+            'Respond with JSON {"answer":"..."}.'
+        )
+        user = f"Context:\n{self._context_block(contexts)}\n\nQuestion: {question.strip()}"
+        try:
+            result = router.chat_json(system, user, role="fast", max_tokens=500, timeout=8)
+            payload = json.loads(result["text"])
+            text = payload.get("answer") if isinstance(payload, dict) else None
+            if not isinstance(text, str) or not text.strip():
+                return None
+            return self._accept(text.strip(), str(result.get("model") or "model"), contexts)
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+            return None
+        except Exception:
+            # RouterError and transport failures stay on the extractive answer.
+            return None
+
     def _call_llm(self, prompt: str, timeout: float = 30.0) -> str:
         payload = json.dumps({"model": self.llm_model, "prompt": prompt, "stream": False}).encode()
         request = urllib.request.Request(self.llm_url, data=payload, headers={"Content-Type": "application/json"})
@@ -101,7 +142,7 @@ class GroundedAssistant:
         raise ValueError("unexpected LLM response shape")
 
     def answer(self, question: str, events: list[dict] | None = None, limit: int = 6) -> dict[str, Any]:
-        screen_note, output_violations = _care_guardrails()
+        screen_note, _output_violations = _care_guardrails()
         screened = screen_note(question)
         if screened["dropped"]:
             return {
@@ -118,22 +159,24 @@ class GroundedAssistant:
                 "model": "none",
             }
 
-        if self._llm_available():
-            context_text = "\n\n".join(
-                f"[{i + 1}] {c['source']} — {c['heading']}\n{c['snippet']}" for i, c in enumerate(contexts)
-            )[:MAX_LLM_CONTEXT_CHARS]
+        routed = self._from_router(question, contexts)
+        if routed is not None:
+            return routed
+        router_tried = self.router is not None and getattr(self.router, "available", False)
+        if self._llm_available() and not router_tried:
             prompt = (
                 "You are the AuraGuard assistant. Answer ONLY from the numbered context below; "
                 "if the context does not cover the question, say so plainly. Cite sources as [n]. "
                 "Never give medical advice.\n\n"
-                f"Context:\n{context_text}\n\nQuestion: {question.strip()}\nAnswer:"
+                f"Context:\n{self._context_block(contexts)}\n\nQuestion: {question.strip()}\nAnswer:"
             )
             try:
                 text = self._call_llm(prompt)
             except Exception:
                 text = ""
-            if text and not output_violations({"headline": "", "pattern_analysis": text, "caregiver_next_steps": [], "pediatrician_red_flags": []}):
-                return {"answer": text, "citations": contexts, "model": self.llm_model}
+            accepted = self._accept(text, self.llm_model, contexts)
+            if accepted is not None:
+                return accepted
             # A model error, or an answer that names a medicine or a diagnosis, uses the extractive fallback.
 
         top = contexts[0]

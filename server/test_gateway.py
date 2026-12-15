@@ -615,6 +615,14 @@ class ApiTests(unittest.TestCase):
     def test_control_requires_configured_serial_transport(self):
         self.assertEqual(self.client.post("/api/control", json={"action": "disarm"}).status_code, 503)
 
+    def test_proxied_https_origin_matches_the_public_host(self):
+        from app import origin_allowed
+        self.assertTrue(origin_allowed("https://auraguard.example", "auraguard.example", "ws", "https"))
+        self.assertFalse(origin_allowed("https://auraguard.example", "auraguard.example", "ws", None))
+        self.assertFalse(origin_allowed("https://unrelated.example", "auraguard.example", "ws", "https"))
+        with self.client.websocket_connect("/ws", headers={"Origin": "https://testserver", "X-Forwarded-Proto": "https"}) as ws:
+            self.assertEqual(ws.receive_json()["type"], "snapshot")
+
     def test_foreign_browser_origin_is_rejected(self):
         response = self.client.post("/api/control", json={"action": "disarm"}, headers={"Origin": "https://unrelated.example"})
         self.assertEqual(response.status_code, 403)

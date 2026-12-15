@@ -77,8 +77,9 @@ def search_auraguard_docs(query: str, limit: int = 5) -> list[dict[str, Any]]:
 @mcp.tool()
 def ask_auraguard(question: str, limit: int = 6) -> dict[str, Any]:
     """Grounded Q&A: answers from the project docs AND recent receiver events,
-    with citations. Uses an LLM only when AURAGUARD_ASK_LLM_URL/MODEL is set;
-    otherwise an honest extractive answer composed from cited sources."""
+    with citations. Uses the care model router when AURAGUARD_LLM_API_KEY and
+    AURAGUARD_LLM_MODELS are set, else AURAGUARD_ASK_LLM_URL/MODEL. Otherwise
+    an honest extractive answer composed from cited sources."""
     return toolbox().ask_auraguard(question, limit)
 
 

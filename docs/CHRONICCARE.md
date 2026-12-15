@@ -169,7 +169,12 @@ export AURAGUARD_LLM_BUDGET_PER_HOUR=60
 ```
 
 Without these the service runs fully on the deterministic generator and says
-so (`model_id: deterministic-template-v1`).
+so (`model_id: deterministic-template-v1`). `POST /api/ask` uses this same
+router and the same `model_calls` log. If no key is set, or the model fails
+or names a medicine or a diagnosis, the answer quotes the retrieved text
+instead. `AURAGUARD_ASK_LLM_URL` and `AURAGUARD_ASK_MODEL` remain a fallback
+for a generate-style endpoint such as Ollama's `/api/generate`, and only when
+this router is not configured.
 
 Roles are free-form names; `fast` is tried first for action cards and every
 other registered model is a fallback before the deterministic generator. The

@@ -198,7 +198,76 @@
     }
   }
 
+  function renderAnswer(data) {
+    const out = $("ask-output");
+    out.replaceChildren();
+    const head = el("div", "care-head");
+    head.appendChild(el("span", "chip", data.model === "extractive" ? "quoted from sources" : data.model === "guardrail" ? "blocked" : `model ${data.model}`));
+    out.appendChild(head);
+    out.appendChild(el("p", "care-analysis", data.answer || ""));
+    const cites = data.citations || [];
+    if (cites.length) out.appendChild(list("Citations", cites.slice(0, 6).map((item) => `${item.source} — ${item.heading}`)));
+  }
+
+  function renderSession(data) {
+    const out = $("ask-output");
+    const card = data.card;
+    out.replaceChildren();
+    const head = el("div", "care-head");
+    const tier = el("span", "chip", `${card.severity_tier} · ${data.risk.risk_score}/100`);
+    tier.dataset.tone = TONE[card.severity_tier];
+    head.append(tier, el("span", "chip", `written by ${data.model_id}`), el("span", "chip", "this gateway’s events"));
+    out.appendChild(head);
+    out.appendChild(el("h3", null, card.headline));
+    out.appendChild(el("p", "care-analysis", card.pattern_analysis));
+    out.appendChild(list("Caregiver next steps", card.caregiver_next_steps));
+    out.appendChild(list("Seek medical care if", card.pediatrician_red_flags));
+    out.appendChild(el("p", "section-note", "The tier comes from the risk rules. This card is the deterministic generator, quoting the knowledge base. It is not a diagnosis."));
+    out.appendChild(el("p", "care-disclaimer", card.disclaimer));
+  }
+
+  async function askGateway(event) {
+    event.preventDefault();
+    const out = $("ask-output");
+    const question = $("ask-question").value.trim();
+    if (!question) return;
+    out.replaceChildren(el("p", "section-note", "Searching the docs and recent events…"));
+    try {
+      const response = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${response.status}`);
+      renderAnswer(data);
+    } catch (error) {
+      out.replaceChildren(el("p", "section-note", `The assistant could not answer: ${error.message}`));
+    }
+  }
+
+  async function sessionCard() {
+    const out = $("ask-output");
+    out.replaceChildren(el("p", "section-note", "Scoring the events stored on this gateway…"));
+    try {
+      const response = await fetch("/api/v1/triage/summary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ baby_profile_id: "anon_infant_demo", window_hours: 24, mode: "deterministic" }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${response.status}`);
+      renderSession(data);
+    } catch (error) {
+      out.replaceChildren(el("p", "section-note", `The session card could not be built: ${error.message}`));
+    }
+  }
+
   document.querySelectorAll("[data-scenario]").forEach((button) => button.addEventListener("click", () => runDemo(button.dataset.scenario)));
+  const askForm = $("ask-form");
+  if (askForm) askForm.addEventListener("submit", askGateway);
+  const sessionButton = $("session-card");
+  if (sessionButton) sessionButton.addEventListener("click", sessionCard);
   load("/api/v1/models", renderModels, "models-live");
   load("/api/v1/evals/latest", renderEvals, "eval-output");
   setInterval(() => load("/api/v1/models", renderModels, "models-live"), 15000);

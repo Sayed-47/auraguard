@@ -22,6 +22,7 @@
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
+  <button class="docs-menu" id="docs-menu" type="button" aria-expanded="false" aria-controls="docs-sidebar" data-chrome="menu">Menu</button>
   <div class="docs-backdrop" id="docs-backdrop" hidden></div>
   <div class="docs-shell">
     <aside class="docs-sidebar" id="docs-sidebar">
@@ -31,41 +32,37 @@
         </span>
         <span class="brand-name">Aura<span>Guard</span></span>
       </a>
+      <div class="side-tools">
+        <span class="pill" id="status-pill"><span class="dot"></span><span id="status-text">connecting…</span></span>
+        <button class="icon-button" id="theme-toggle" type="button" aria-label="Toggle night view" title="Night view">☾</button>
+        <button class="icon-button" id="lang-toggle" type="button" aria-label="Switch language" title="Language">বাং</button>
+      </div>
+      <p class="docs-lang-note" id="docs-lang-note" hidden></p>
       <label class="docs-search-wrap">
         <span class="visually-hidden">Search docs</span>
         <input class="docs-search" id="docs-search" type="search" placeholder="Search docs" autocomplete="off">
       </label>
       <nav class="docs-nav" id="docs-nav" aria-label="Documentation">
-        <p class="nav-label">Start</p>
-        <a href="#hero">Overview</a>
-        <a href="#pitch">Pitch</a>
-        <a href="#features">Features</a>
-        <p class="nav-label">Product</p>
-        <a href="#architecture">Architecture</a>
-        <a href="#ai">On-device AI</a>
-        <a href="#care">ChronicCare</a>
-        <a href="#evals">Evaluation</a>
-        <p class="nav-label">This gateway</p>
-        <a href="#live">Live data</a>
-        <a href="#api">API reference</a>
-        <a href="#team">Team</a>
-        <p class="nav-label">Guides</p>
+        <p class="nav-label" data-chrome="start">Start</p>
+        <a href="#hero" data-chrome="overview">Overview</a>
+        <a href="#pitch" data-chrome="pitch">Pitch</a>
+        <a href="#features" data-chrome="features">Features</a>
+        <p class="nav-label" data-chrome="product">Product</p>
+        <a href="#architecture" data-chrome="architecture">Architecture</a>
+        <a href="#ai" data-chrome="ai">On-device AI</a>
+        <a href="#care" data-chrome="care">ChronicCare</a>
+        <a href="#evals" data-chrome="evals">Evaluation</a>
+        <p class="nav-label" data-chrome="gateway">This gateway</p>
+        <a href="#live" data-chrome="live">Live data</a>
+        <a href="#api" data-chrome="api">API reference</a>
+        <a href="#team" data-chrome="team">Team</a>
+        <p class="nav-label" data-chrome="guidesLabel">Guides</p>
         <div id="guide-nav"></div>
       </nav>
-      <a class="docs-dash" href="/">Open dashboard</a>
+      <a class="docs-dash" href="/" data-chrome="dashboard">Open dashboard</a>
     </aside>
 
     <div class="docs-body">
-      <header class="docs-top">
-        <button class="btn btn-small docs-menu" id="docs-menu" type="button" aria-expanded="false" aria-controls="docs-sidebar">Menu</button>
-        <a class="docs-top-brand" href="/docs">AuraGuard Docs</a>
-        <div class="docs-top-side">
-          <span class="pill" id="status-pill"><span class="dot"></span><span id="status-text">connecting…</span></span>
-          <button class="btn btn-small" id="theme-toggle" type="button">Night view</button>
-          <a class="btn btn-small btn-primary" href="/">Dashboard</a>
-        </div>
-      </header>
-
       <div class="docs-columns">
         <main id="main">
           <div id="live-sections">
@@ -126,8 +123,8 @@
                 </div>
                 <span class="flow-arrow" aria-hidden="true"></span>
                 <div class="flow-node" data-node="uno">
-                  <span class="flow-title">Uno receiver</span>
-                  <span class="flow-detail">LEDs + buzzer<br>Physical ACK / ARM</span>
+                  <span class="flow-title">Room unit</span>
+                  <span class="flow-detail">ESP32 or Uno<br>LEDs, buzzer, ACK / ARM</span>
                 </div>
                 <span class="flow-arrow" aria-hidden="true"></span>
                 <div class="flow-node" data-node="gateway">
@@ -186,6 +183,15 @@
               </label>
               <div id="care-output" class="care-output"><p class="section-note">Choose a scenario above.</p></div>
 
+              <h3 class="subhead">Ask this gateway</h3>
+              <p class="section-note">Questions are answered from the docs and this gateway’s event history, with citations. A generative model is used only when this server has one configured; otherwise the answer quotes the retrieved text. The session card uses the events the running gateway has actually stored, including simulation replay.</p>
+              <form id="ask-form" class="ask-row">
+                <input id="ask-question" type="text" maxlength="500" placeholder="How does the fall detector confirm stillness?" aria-label="Question for the assistant">
+                <button class="btn btn-primary" type="submit">Ask</button>
+                <button class="btn" id="session-card" type="button">Card from this session</button>
+              </form>
+              <div id="ask-output" class="care-output"><p class="section-note">Ask a question, or build a card from the events stored on this gateway.</p></div>
+
               <h3 class="subhead">Model registry (live)</h3>
               <div id="models-live"></div>
 
@@ -222,7 +228,7 @@
 
             <section id="live" class="section">
               <h2>Live system data</h2>
-              <p class="section-note">Straight from <code>/api/status</code> and the event store of this running gateway. With no receiver attached it honestly shows a waiting state.</p>
+              <p class="section-note">Straight from <code>/api/status</code> and the event store of this running gateway. With no receiver and no simulation it shows a waiting state. Simulation is labelled and is not a live baby.</p>
               <div class="counter-grid" id="counter-grid"></div>
               <div class="live-columns">
                 <article class="card">

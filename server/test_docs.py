@@ -218,6 +218,11 @@ class DocsShellTests(DocsTestCase):
         self.assertIn("docs-sidebar", page.text)
         self.assertIn('id="docs-search"', page.text)
         self.assertIn('id="guide-view"', page.text)
+        self.assertIn("side-tools", page.text)
+        self.assertIn('id="ask-form"', page.text)
+        self.assertNotIn("docs-top", page.text)
+        self.assertLess(page.text.find("docs-sidebar"), page.text.find('id="status-pill"'))
+        self.assertLess(page.text.find('id="status-pill"'), page.text.find("docs-body"))
         css = self.client.get("/docs-assets/docs.css").text
         self.assertIn("--accent:#1e2f62", css)
         self.assertIn("--brand-red:#e31637", css)

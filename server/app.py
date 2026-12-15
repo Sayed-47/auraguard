@@ -288,11 +288,20 @@ class ControlRequest(BaseModel):
     action: Literal["arm", "disarm", "acknowledge"]
 
 
-def origin_allowed(origin: str | None, host: str | None, scheme: str) -> bool:
+def origin_allowed(origin: str | None, host: str | None, scheme: str, forwarded_proto: str | None = None) -> bool:
+    """Same-origin check for browser calls.
+
+    The Heroku router terminates TLS and forwards plain HTTP, so the app sees
+    ``ws``/``http`` while the browser's Origin is ``https``. ``X-Forwarded-Proto:
+    https`` is the public scheme in that case. The header can only upgrade the
+    expected scheme; a foreign host is still rejected. Browsers cannot set it.
+    """
     if origin is None:
         return True  # Local non-browser clients may omit Origin.
     parsed = urlsplit(origin)
-    expected_scheme = "https" if scheme in {"https", "wss"} else "http"
+    forwarded = (forwarded_proto or "").split(",")[0].strip().lower()
+    public_https = scheme in {"https", "wss"} or forwarded == "https"
+    expected_scheme = "https" if public_https else "http"
     return parsed.scheme == expected_scheme and parsed.netloc == host and not parsed.path and not parsed.query and not parsed.fragment
 
 
@@ -319,7 +328,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ImportError:  # direct run: python server/app.py
             from ai.rag import GroundedAssistant
 
-        app.state.assistant = GroundedAssistant()
+        care = getattr(app.state, "care", None)
+        app.state.assistant = GroundedAssistant(router=care.router if care is not None else None)
         if settings.camera:
             # Imported only when a camera is requested: the vision pipeline needs the
             # optional numpy/OpenCV packages (server/requirements-vision.txt).
@@ -425,7 +435,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         except ImportError:
             from care.access import require_control
         require_control(request)
-        if not origin_allowed(request.headers.get("origin"), request.headers.get("host"), request.url.scheme):
+        if not origin_allowed(request.headers.get("origin"), request.headers.get("host"), request.url.scheme, request.headers.get("x-forwarded-proto")):
             raise HTTPException(403, "Open the dashboard from this local server before controlling the base station.")
         monitor = request.app.state.monitor
         if not monitor.hardware_controls:
@@ -454,7 +464,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.websocket("/ws")
     async def stream(websocket: WebSocket):
-        if not origin_allowed(websocket.headers.get("origin"), websocket.headers.get("host"), websocket.url.scheme):
+        if not origin_allowed(websocket.headers.get("origin"), websocket.headers.get("host"), websocket.url.scheme, websocket.headers.get("x-forwarded-proto")):
             await websocket.close(code=1008)
             return
         if websocket.app.state.ws_clients >= 20:
