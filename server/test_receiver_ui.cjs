@@ -56,7 +56,16 @@ late.ingest_line(normal)
 result['late_attach'] = late.snapshot()
 print(json.dumps(result))
 `;
-const result = spawnSync(process.env.PYTHON || 'python', ['-c',script], {cwd:path.resolve(__dirname,'..'), encoding:'utf8'});
+function pythonLauncher() {
+  if (process.env.PYTHON) return process.env.PYTHON;
+  const candidates = process.platform === 'win32' ? ['python', 'py', 'python3'] : ['python3', 'python'];
+  for (const cmd of candidates) {
+    const probe = spawnSync(cmd, ['-c', 'import sys; raise SystemExit(0 if sys.version_info[0] >= 3 else 1)'], {encoding: 'utf8'});
+    if (!probe.error && probe.status === 0) return cmd;
+  }
+  return candidates[0];
+}
+const result = spawnSync(pythonLauncher(), ['-c',script], {cwd:path.resolve(__dirname,'..'), encoding:'utf8'});
 if (result.status !== 0) throw new Error(result.stderr || 'Could not generate receiver snapshots.');
 const snapshots = JSON.parse(result.stdout);
 const receipt = 10000;

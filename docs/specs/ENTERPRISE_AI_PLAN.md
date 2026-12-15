@@ -190,9 +190,9 @@ To maximize **AI-Native Build**, **Enterprise Eval**, and **Data Lifecycle** poi
 
 1. **Knowledge Base Corpus (`knowledge_base/`):**
    * Curate 5–10 structured Markdown/PDF documents covering public **WHO / AAP Post-NICU Home Care Guidelines**, **Safe Infant Sleep & Positioning**, **Soothing & Reflux Comfort Protocols**, and **Pediatric Red-Flag Escalation Checklists**.
-2. **Chunking & Vector Storage:**
-   * Split documents into semantic chunks (`400–500` tokens, `50`-token overlap).
-   * Embed using an embedding model (`text-embedding-3-small` or open-source `all-MiniLM-L6-v2` via `sentence-transformers`) and store in **PostgreSQL (`pgvector`)** or local **FAISS**.
+2. **Chunking & Vector Storage:** **Not built.** Do not put this paragraph on the submission portal.
+   * The running retriever is lexical BM25 in `server/care/kb.py` (variable chunks, contextual headers, section graph). The eval measured `text-embedding-3-small` and did not select it.
+   * The plan below (`all-MiniLM-L6-v2`, `sentence-transformers`, `pgvector`, `FAISS`, `sqlite-vec`) is not in the server.
 3. **Structured LLM Output (Strict JSON Mode + Guardrails):**
    * **Input:** Last 24h event summary + Model A/B/C outputs + Top-3 retrieved RAG guideline chunks.
    * **PII Redaction:** Strip all real names/addresses; pass only `anon_infant_id` and age in weeks.
@@ -332,5 +332,5 @@ CREATE TABLE ai_eval_runs (
 
 * [ ] **Data Lifecycle (`10/25` → `22+/25`):** Check off IoT/Sensor Streaming, Open Datasets, Synthetic Data, Automated Flows, JSON/CSV/Audio parsing, Postgres + Vector DB, Recharts/Chart.js, Classical ML + LLM/RAG + Anomaly Detection, `ai_eval_runs` logging, and Privacy/Governance notes.
 * [ ] **AI-Native Build (`94/110` → `104+/110`):** Document multi-model routing & `eval` benchmarking, RAG architecture, evaluation metrics (cry classifier F1 + golden-set eval scores), and safety/privacy guardrails.
-* [ ] **Prompt Library:** Replace both `"Untitled Prompt"` entries with the `ChronicCare Pediatric Triage & Shift Summary` and `Multi-Modal Distress Event Deduplication` prompts.
+* [ ] **Prompt Library:** Do not leave `"Untitled Prompt"` rows. The real card prompt is `server/care/prompts/card_v1.txt`. There is no separate "Multi-Modal Distress Event Deduplication" prompt in the repository.
 * [ ] **Live `/docs` Page:** Ship `/docs` on the Heroku app displaying the architecture diagram, clinical research citations, ML + LLM `eval` benchmark table, and API health status.

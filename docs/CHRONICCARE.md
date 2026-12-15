@@ -207,9 +207,10 @@ to it and `mode: "auto"` uses the model when one is configured.
 - A cry-cause classifier trained on a real cry corpus (the plan's Model A).
 - Models trained on the real recordings. `data/recordings/` is used only to test the simulator-trained models and to drive simulation mode.
 - PostgreSQL and pgvector; storage is SQLite and retrieval is lexical.
-- Push, SMS, Telegram, or WhatsApp. `server/care/notify.py` can log a
-  headline and the first step, and it is off unless `NOTIFICATIONS_ENABLED`
-  is true. It does not send anywhere.
+- Push, SMS, Telegram, or WhatsApp. `server/care/notify.py` is off unless
+  `NOTIFICATIONS_ENABLED` is true. With `NOTIFICATIONS_WEBHOOK_URL` set, it
+  POSTs the headline, first step, and disclaimer as JSON. With no URL it
+  only keeps that message in memory.
 - Bangla action-card text. A `language: bn` request is answered in English
   and says the translation is not in the corpus.
 - A 100-question eval. Retrieval is still the lexical graph strategy.

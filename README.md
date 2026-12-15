@@ -13,7 +13,7 @@
 | **Server AI** | Per-baby baseline and anomaly detection, explainable 0-100 risk score, retrieval over a caregiver knowledge base, guardrailed action cards, model router with fallback. |
 | **Evaluation** | One command compares alternatives for every AI component on golden cases, real sensor recordings and three language models, and the server's defaults are tested to match the result. |
 | **Demo without hardware** | Simulation mode replays real recorded sensor data through the real fall logic. The hosted site runs this way and says so on screen. |
-| **Tests** | 196 Python tests, 14 dashboard contract tests, host-compiled firmware parity checks. |
+| **Tests** | 203 Python tests, 14 dashboard contract tests, host-compiled firmware parity checks. |
 
 ![AuraGuard overview during a bench test: a latched fall alarm, live signal, sound and motion cards, and the one-minute activity chart](docs/screenshots/overview-fall-alert-bench.png)
 

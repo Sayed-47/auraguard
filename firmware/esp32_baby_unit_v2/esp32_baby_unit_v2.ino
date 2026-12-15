@@ -17,6 +17,11 @@
  *   RX Lines      : "ACK\n"
  *
  * WARNING: Pressing BOOT (GPIO 0) triggers "FALL\n" and rings the real Room Unit alarm.
+ *
+ * This image is the flashed v2.0 threshold detector (impact 2.6 g, stillness,
+ * mic peak-to-peak). The on-device softmax classifiers are in
+ * firmware/esp32_baby_unit_ai and still target the older HC-05 path. They are
+ * not compiled into this sketch. The v2.0 room unit accepts OK, FALL, and CRY.
  */
 
 #include <Arduino.h>

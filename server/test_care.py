@@ -339,6 +339,28 @@ class TriageTests(unittest.TestCase):
         self.assertEqual(notifier.maybe_send(card, now=20)["reason"], "cooldown")
         self.assertTrue(notifier.maybe_send({**card, "headline": "Link lost"}, now=21)["sent"])
 
+    def test_webhook_posts_the_notice_and_a_failure_does_not_count_as_sent(self):
+        from care.notify import Notifier
+        card = {"severity_tier": "WARNING", "headline": "Pattern changed", "caregiver_next_steps": ["Stay with the baby."], "disclaimer": DISCLAIMER}
+        calls = []
+
+        def transport(url, message):
+            calls.append((url, message))
+
+        notifier = Notifier(enabled=True, cooldown_seconds=60, webhook_url="https://example.test/hook", transport=transport)
+        sent = notifier.maybe_send(card, now=10)
+        self.assertEqual(sent["reason"], "webhook")
+        self.assertEqual(calls[0][0], "https://example.test/hook")
+        self.assertNotIn("anon", json.dumps(calls[0][1]))
+        self.assertNotIn("profile", json.dumps(calls[0][1]))
+
+        def down(_url, _message):
+            raise OSError("down")
+
+        failed = Notifier(enabled=True, webhook_url="https://example.test/hook", transport=down)
+        self.assertEqual(failed.maybe_send(card, now=10), {"sent": False, "reason": "webhook_failed"})
+        self.assertEqual(failed.sent, [])
+
     def test_pii_never_reaches_the_prompt(self):
         note = screen_note("My son Rahim is unsettled, phone 01712345678")["note"]
         context = self.contexts["reflux_escalation"]
