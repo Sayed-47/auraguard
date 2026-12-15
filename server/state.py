@@ -298,7 +298,7 @@ class Monitor:
     def hardware_controls(self) -> bool:
         return not self.event_only
 
-    def event(self, kind: str, severity: str, title: str, detail: str) -> None:
+    def event(self, kind: str, severity: str, title: str, detail: str, metrics: dict | None = None) -> None:
         event = {
             "id": "evt-" + uuid4().hex,
             "type": kind,
@@ -310,7 +310,19 @@ class Monitor:
         }
         self.store.add_event(event)
         if self.on_event is not None:
-            self.on_event(event)
+            self.on_event(event if not metrics else {**event, **metrics})
+
+    def _signal_metrics(self) -> dict:
+        """Latest display sample, for the care bridge. Absent fields stay absent."""
+        if not self.signal_samples:
+            return {}
+        _stamp, g_value, mic, _rssi = self.signal_samples[-1]
+        metrics = {}
+        if g_value is not None:
+            metrics["imu_g_peak"] = g_value
+        if mic is not None:
+            metrics["audio_p2p_adc"] = mic
+        return metrics
 
     def set_serial(self, connected: bool, error: str | None = None) -> None:
         changed = connected != self.serial_connected
@@ -517,8 +529,10 @@ class Monitor:
             self.event("cry", "warning", "Sound alert", "The room unit activated its baby-unit sound alert.")
         elif line == "cry ended":
             self._room_infer_armed()
+            duration = (now - self.last_cry_at).total_seconds() if self.last_cry_at is not None else None
             self.receiver_cry_active = False
-            self.event("cry", "info", "Sound alert ended", "The room unit cleared its sound alert after its CRY-message timeout.")
+            metrics = {"cry_duration_sec": round(duration, 1)} if duration is not None and duration > 0 else None
+            self.event("cry", "info", "Sound alert ended", "The room unit cleared its sound alert after its CRY-message timeout.", metrics)
         elif line == "!!! WANDER - baby near Bluetooth range limit !!!":
             self._room_infer_armed()
             self._room_baby_message(now_mono, now)
@@ -610,7 +624,7 @@ class Monitor:
                     self.receiver_cry_active = True
                     self.receiver_counts["cry_episodes"] += 1
                     self.last_cry_at = now
-                    self.event("cry", "warning", "Sound alert", "The room unit received CRY from the baby unit.")
+                    self.event("cry", "warning", "Sound alert", "The room unit received CRY from the baby unit.", self._signal_metrics())
             # Any other payload is followed by the firmware's own [WARN] line.
         elif line == "[ALARM] FALL latched!":
             self.armed = True
@@ -625,8 +639,10 @@ class Monitor:
                 self._v2_disarmed_fall_noted = True
                 self.event("fall", "warning", "Fall reported while disarmed", "The baby unit sent FALL but the room unit is disarmed, so no alarm was latched.")
         elif line == "[CRY] Cleared (timeout).":
+            duration = (now - self.last_cry_at).total_seconds() if self.last_cry_at is not None else None
             self.receiver_cry_active = False
-            self.event("cry", "info", "Sound alert ended", "The room unit cleared its sound alert after its CRY-message timeout.")
+            metrics = {"cry_duration_sec": round(duration, 1)} if duration is not None and duration > 0 else None
+            self.event("cry", "info", "Sound alert ended", "The room unit cleared its sound alert after its CRY-message timeout.", metrics)
         elif line == ROOM_V2_LINK_LOST:
             self.receiver_link_lost = True
             self._receiver_baby_report = "LOST"

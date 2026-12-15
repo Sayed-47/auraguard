@@ -19,7 +19,10 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
-from server.mcp_tools import ToolBox
+try:
+    from server.mcp_tools import ToolBox
+except ImportError:  # server/ on sys.path
+    from mcp_tools import ToolBox
 
 mcp = FastMCP("auraguard")
 _box: ToolBox | None = None

@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import json
 import os
+import threading
 import time
 from typing import Any, Callable
 import urllib.error
@@ -131,6 +132,7 @@ class ModelRouter:
         self._calls_today = 0
         self._budget_day = datetime.now(timezone.utc).date()
         self._token_param = "max_completion_tokens"
+        self._lock = threading.Lock()
 
     @property
     def available(self) -> bool:
@@ -187,6 +189,10 @@ class ModelRouter:
         """Return {'text', 'model', 'latency_ms', 'prompt_tokens', 'completion_tokens', 'attempts'}."""
         if not self.available:
             raise RouterError("no model endpoint is configured")
+        with self._lock:
+            return self._chat_json_locked(system, user, role, max_tokens, only, timeout)
+
+    def _chat_json_locked(self, system: str, user: str, role: str, max_tokens: int, only: str | None, timeout: float | None) -> dict:
         if self._usd_exhausted():
             raise RouterError("daily model-call budget exhausted")
         attempts = []

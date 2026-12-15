@@ -504,17 +504,25 @@ void setup() {
   pBLEScan->setWindow(99);
 }
 
+static volatile bool bleScanActive = false;
+
+static void onBabyScanDone(BLEScanResults) {
+  bleScanActive = false;
+  if (pBLEScan != nullptr) pBLEScan->clearResults();
+}
+
 void loop() {
   uint32_t now = millis();
 
   if (doConnect) {
+    if (bleScanActive && pBLEScan != nullptr) pBLEScan->stop();
+    bleScanActive = false;
     doConnect = false;
     connectToRoomBle();
-  } else if (!bleConnected && (now - lastScanAttemptMs >= BLE_RECONNECT_MS)) {
+  } else if (!bleConnected && !bleScanActive && (now - lastScanAttemptMs >= BLE_RECONNECT_MS)) {
     lastScanAttemptMs = now;
     Serial.println(F("[BLE] Scanning for BabyGuardian-Room (0xFFE0)..."));
-    pBLEScan->start(3, false);
-    pBLEScan->clearResults();
+    bleScanActive = pBLEScan->start(3, onBabyScanDone, false);
   }
 
   processBleRx();

@@ -157,14 +157,22 @@ class SimulatedTransport:
         elif self.kind == "cry":
             lying = self.recordings["LYING_DOWN"]
             start = (self.second * SAMPLES_PER_SECOND) % max(1, len(lying) - SAMPLES_PER_SECOND)
-            bursts = simulate_audio_window(1, self.display_rng)  # 8 bursts of raw ADC counts
-            swings = [round(max(max(burst) - min(burst) for burst in bursts[index:index + 2])) for index in range(0, 8, 2)]
-            self._telemetry(lying[start:start + SAMPLES_PER_SECOND], swings)
+            second_samples = lying[start:start + SAMPLES_PER_SECOND]
             if self.second == 0:
-                self.cry_prob = self.cry_model.predict_proba(audio_window_features(simulate_audio_window(1, self.rng)))[1]
+                bursts = simulate_audio_window(1, self.rng)
+                self.cry_prob = self.cry_model.predict_proba(audio_window_features(bursts))[1]
                 self.cry_active = self.cry_prob >= CRY_PROB_ALERT
+                simulate_audio_window(1, self.display_rng)  # keep later display draws on the old stream
+            else:
+                bursts = simulate_audio_window(1, self.display_rng)
+            swings = [round(max(max(burst) - min(burst) for burst in bursts[index:index + 2])) for index in range(0, 8, 2)]
+            self._telemetry(second_samples, swings)
+            if second_samples:
+                self.sample = second_samples[-1]
+            self.motion_probs = None
         elif self.kind == "link_loss":
             link_up = False
+            self.motion_probs = None
             if self.second == 5:
                 self._line(ROOM_V2_LINK_LOST)
 

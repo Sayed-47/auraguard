@@ -24,7 +24,7 @@ Quote the committed report, not a later quick run. From that report:
 - Token stage `optimized`: estimated prompt tokens 791.2, 95.8% below the 18,978 baseline, served-bullet retention 100%. Provider-reported prompt tokens for `gpt-5.4-mini` were 17,500.8 at baseline and 695.8 on the optimized prompt.
 - Resilience table: 15 checks, all pass.
 
-Tests in the tree now: 203 Python tests (`python -m unittest discover -s server -p "test_*.py"`) and 14 Node contract tests (`node server/test_receiver_ui.cjs`). The Node file uses `python3` when `python` is missing. A separate C++ file checks detector timing. The audit's "216" was 202 Python plus 14 Node. One webhook test has been added since, so the Python count is 203. Do not add the C++ file on top of 203 + 14 and present that sum as the unit-test count.
+Tests in the tree now: 208 Python tests (`python -m unittest discover -s server -p "test_*.py"`, 2 skipped without a serial port) and 15 Node contract tests (`node server/test_receiver_ui.cjs`). The Node file uses `python3` when `python` is missing. A separate C++ file checks detector timing. Do not add that C++ file on top of 208 + 15 and present the sum as the unit-test count.
 
 MCP server: 12 tools in `server/mcp_server.py`. Eleven are read-only (`get_baby_status`, `list_events`, `get_history`, `export_events_csv`, `get_ai_insights`, `search_auraguard_docs`, `ask_auraguard`, `get_risk_summary`, `get_action_card`, `get_24h_report`, `get_eval_summary`). `acknowledge_alerts` stays off unless `AURAGUARD_MCP_PERMISSIONS=full`.
 

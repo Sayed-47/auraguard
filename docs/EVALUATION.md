@@ -36,9 +36,9 @@ python -m server.ai.train --n 500 --seed 7              # retrain + regenerate a
 python firmware/tests/host_ai/gen_vectors.py            # rebuild parity vectors
 ```
 
-Current totals: **203 Python tests** (gateway, both room-unit parsers, AI
+Current totals: **208 Python tests** (gateway, both room-unit parsers, AI
 classifiers, wander, MCP tools, vision pipeline, grounded assistant, ChronicCare
-layer and eval-report consistency) and **14 Node contract tests**,
+layer and eval-report consistency) and **15 Node contract tests**,
 all passing. On Linux the Node suite finds `python3` when `python` is absent
 (`PYTHON` overrides that). The vision pipeline additionally has deterministic
 synthetic-scene coverage (still/calm/active/high, no-motion timer, feed loss)

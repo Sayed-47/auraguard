@@ -14,6 +14,7 @@ report camera loss distinctly from "scene is still".
 from __future__ import annotations
 
 import io
+import sys
 import time
 import urllib.request
 
@@ -55,7 +56,8 @@ class WebcamSource(FrameSource):
         if self._cap is None or not self._cap.isOpened():
             import cv2
 
-            self._cap = cv2.VideoCapture(self.index, cv2.CAP_DSHOW)
+            backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
+            self._cap = cv2.VideoCapture(self.index, backend)
             if not self._cap.isOpened():
                 self._cap = None
                 raise SourceLost(f"cannot open webcam {self.index}")
@@ -98,21 +100,31 @@ class MjpegSource(FrameSource):
         self._ensure()
         try:
             while True:
+                if self._resp is None:
+                    raise SourceLost("MJPEG stream closed")
                 chunk = self._resp.read(4096)
                 if not chunk:
+                    self.close()
                     raise SourceLost("MJPEG stream ended")
                 self._buffer.extend(chunk)
                 start = self._buffer.find(b"\xff\xd8")
-                end = self._buffer.find(b"\xff\xd9")
-                if start != -1 and end != -1 and end > start:
-                    jpeg = bytes(self._buffer[start : end + 2])
-                    del self._buffer[: end + 2]
-                    image = Image.open(io.BytesIO(jpeg)).convert("L")
-                    frame = np.asarray(image, dtype=np.uint8)
-                    import cv2
-
-                    return cv2.resize(frame, (GRAY_WIDTH, GRAY_HEIGHT), interpolation=cv2.INTER_AREA), time.time()
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+                if start == -1:
+                    if len(self._buffer) > 65536:
+                        del self._buffer[:-1]
+                    continue
+                if start > 0:
+                    del self._buffer[:start]
+                end = self._buffer.find(b"\xff\xd9", 2)
+                if end == -1:
+                    if len(self._buffer) > 2_000_000:
+                        self.close()
+                        raise SourceLost("MJPEG frame exceeded 2 MB without an end marker")
+                    continue
+                jpeg = bytes(self._buffer[: end + 2])
+                del self._buffer[: end + 2]
+                image = Image.open(io.BytesIO(jpeg)).convert("L").resize((GRAY_WIDTH, GRAY_HEIGHT))
+                return np.asarray(image, dtype=np.uint8), time.time()
+        except (urllib.error.URLError, TimeoutError, ConnectionError, AttributeError) as exc:
             self.close()
             raise SourceLost(f"MJPEG stream error: {exc}") from exc
 

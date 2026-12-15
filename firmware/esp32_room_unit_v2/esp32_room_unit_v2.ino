@@ -269,6 +269,7 @@ void setup() {
   pinMode(BTN_ACK_PIN, INPUT_PULLUP);
   pinMode(BTN_ARM_PIN, INPUT_PULLUP);
 
+  // LOCAL_MIC only prepares the ADC. The pin is not read; cry detection stays on the baby unit.
   if (LOCAL_MIC) {
     analogReadResolution(12);
     analogSetPinAttenuation(LOCAL_MIC_PIN, ADC_11db);
@@ -304,7 +305,9 @@ void loop() {
   uint32_t now = millis();
 
   // Restart BLE advertising cleanly after client disconnects
-  if (restartAdvPending && (now - disconnectMs >= ADV_RESTART_DELAY)) {
+  // disconnectMs is written on the other core and can be slightly ahead of now.
+  // A signed delta waits; an unsigned subtract would underflow and skip the delay.
+  if (restartAdvPending && static_cast<int32_t>(now - disconnectMs) >= static_cast<int32_t>(ADV_RESTART_DELAY)) {
     restartAdvPending = false;
     BLEDevice::startAdvertising();
     Serial.println(F("[BLE] Baby Unit disconnected — advertising restarted."));

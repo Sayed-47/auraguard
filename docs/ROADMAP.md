@@ -50,7 +50,7 @@ Not done: the classifiers are **not** in the v2.0 sketches (`firmware/esp32_*_v2
 | Simulation mode | `server/sim.py` | Replays the recordings through the fall logic. |
 | Grounded assistant | `server/ai/rag.py` (`/api/ask`) | Uses the care `ModelRouter` and its call log when a model is configured. Otherwise it quotes the retrieved text. A question that tries to override the instructions is dropped. A model answer that names a medicine or a diagnosis falls back to the quote. `AURAGUARD_ASK_LLM_URL` remains only for a generate-style endpoint when the router is not configured. Covered by unit tests, not by a new eval suite. |
 | Agent access | `server/mcp_server.py`, `server/mcp_tools.py` | Receiver status, events, and docs search, plus `get_risk_summary`, `get_action_card`, `get_24h_report`, and `get_eval_summary`. The care tools run the deterministic card on a labelled synthetic scenario. |
-| Notifier | `server/care/notify.py` | Off unless `NOTIFICATIONS_ENABLED` is true. The message is the tier, headline, first step, and disclaimer. The same tier and headline are not repeated for 15 minutes. No real channel is connected. |
+| Notifier | `server/care/notify.py` | Off unless `NOTIFICATIONS_ENABLED` is true. The message is the tier, headline, first step, and disclaimer. The same tier and headline are not repeated for 15 minutes. With `NOTIFICATIONS_WEBHOOK_URL` set, that JSON is POSTed. Push, SMS, and WhatsApp are not connected. |
 | Continuous integration | `.github/workflows/ci.yml` | Green on branch `fail-safe-cards`, run 49134944215: Python tests, Node tests, the eval smoke run, and a boot check of `/healthz`. `main` picks this up when the branch is merged. |
 
 ### Evaluation (`evals/run_eval.py`)
@@ -207,7 +207,7 @@ Each card has: why, files, steps, and "done when". Sizes: S is under a day, M is
 
 #### R6. Show the source of every sentence (S, after R1)
 
-- **Why:** the card already returns `citations` with `statement_index`, `bullet_id`, `source`, and `basis`. An exact bullet match fills the id. A paraphrase gets `bullet_id: null`. The demo lists the ids. The `ActionCard` schema is unchanged.
+- **Why:** the card already returns `citations` with `statement_index`, `bullet_id`, `source`, and `basis`. An exact bullet match fills the id. A paraphrase gets `bullet_id: null` and is not served: the deterministic card is used instead. The prompt tells the model to copy the bullet. The `ActionCard` schema is unchanged.
 - **Files:** `evals/golden_cases.json`, `evals/run_eval.py`.
 - **Steps:** assert every statement in every golden card case has a citation or an explicit none.
 - **Done when:** the eval report shows that check. Unit tests already require a bullet id on every sentence of the deterministic fall card, and `SS-01` on the first safe-sleep step.

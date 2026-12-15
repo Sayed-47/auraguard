@@ -499,15 +499,13 @@ def register_docs_routes(app: FastAPI, settings: Any) -> None:
     @app.post("/api/docs/admin/team/{member_id}/image")
     async def docs_team_image_upload(member_id: str, request: Request):
         require_admin(request)
-        team = list(store.config["team"])
-        entry = next((m for m in team if m["id"] == member_id), None)
-        if entry is None:
+        if not any(member["id"] == member_id for member in store.config["team"]):
             raise HTTPException(404, "Team member not found.")
         form = await request.form()
         upload = form.get("image")
         if not isinstance(upload, UploadFile):
             raise HTTPException(422, "Send the image as multipart form field 'image'.")
-        raw = await upload.read()
+        raw = await upload.read(MAX_IMAGE_BYTES + 1)
         if not raw:
             raise HTTPException(422, "The uploaded file is empty.")
         if len(raw) > MAX_IMAGE_BYTES:
@@ -527,6 +525,13 @@ def register_docs_routes(app: FastAPI, settings: Any) -> None:
         left, top = (width - side) // 2, (height - side) // 2
         square = source.crop((left, top, left + side, top + side)).resize((TEAM_IMAGE_SIZE, TEAM_IMAGE_SIZE), Image.LANCZOS)
         square.save(image_dir / f"{member_id}.png", format="PNG")
+        team = list(store.config["team"])
+        entry = next((member for member in team if member["id"] == member_id), None)
+        if entry is None:
+            saved = image_dir / f"{member_id}.png"
+            if saved.is_file():
+                saved.unlink()
+            raise HTTPException(404, "Team member not found.")
         entry["has_image"] = True
         entry["image_version"] = int(entry.get("image_version", 0)) + 1
         store.update({"team": team})

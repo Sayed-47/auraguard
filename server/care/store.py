@@ -103,6 +103,18 @@ class CareStore:
             self._db.commit()
         return inserted
 
+    def set_latest_cry_duration(self, infant: str, seconds: float) -> None:
+        """Fill in how long the newest cry lasted once the room unit clears it."""
+        with self._lock:
+            row = self._db.execute(
+                "SELECT id FROM telemetry_events WHERE infant = ? AND event_type = 'CRY' ORDER BY ts DESC LIMIT 1",
+                (infant,),
+            ).fetchone()
+            if row is None:
+                return
+            self._db.execute("UPDATE telemetry_events SET cry_duration_sec = ? WHERE id = ?", (round(float(seconds), 1), row["id"]))
+            self._db.commit()
+
     def events(self, infant: str, start: datetime, end: datetime) -> list[dict]:
         with self._lock:
             rows = self._db.execute(

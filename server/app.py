@@ -69,8 +69,11 @@ PROJECT_FILES = (
     "data/recordings/README.md",
     "data/recordings/imu_bench_50hz.csv",
     "server/care/__init__.py",
+    "server/care/access.py",
     "server/care/anomaly.py",
     "server/care/api.py",
+    "server/care/notify.py",
+    "server/care/prompts/card_v1.txt",
     "server/care/guardrails.py",
     "server/care/kb.py",
     "server/care/risk.py",
@@ -120,7 +123,11 @@ PROJECT_FILES = (
     "server/docs_static/docs-admin.js",
     "server/test_docs.py",
     "server/requirements.txt",
+    "server/requirements-mcp.txt",
     "server/requirements-test.txt",
+    "server/requirements-vision.txt",
+    "server/mcp_server.py",
+    "server/mcp_tools.py",
     "server/test_gateway.py",
     "server/test_receiver_ui.cjs",
     "firmware/README.md",
@@ -177,6 +184,7 @@ class Settings:
     port: str | None = None
     baud: int = 9600
     database: Path | str | None = None
+    care_database: Path | str | None = None
     static_dir: Path = HERE.parent / "dist"
     protocol: str = "uno-room-v1"
     camera: str | None = None  # webcam index ("0") or ESP32-CAM MJPEG URL
@@ -365,6 +373,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            care = getattr(app.state, "care", None)
+            if care is not None:
+                care.close()
             store.close()
 
     def with_vision(snapshot: dict) -> dict:
@@ -404,7 +415,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if not isinstance(limit, int) or not 1 <= limit <= 12:
             raise HTTPException(422, "limit must be an integer between 1 and 12")
         monitor = request.app.state.monitor
-        return request.app.state.assistant.answer(question.strip(), events=monitor.store.events(200), limit=limit)
+        events = monitor.store.events(200)
+        assistant = request.app.state.assistant
+        return await asyncio.to_thread(lambda: assistant.answer(question.strip(), events=events, limit=limit))
 
     @app.get("/api/history")
     async def history(request: Request, limit: int = Query(default=120, ge=1, le=86400)):

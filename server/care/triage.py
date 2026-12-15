@@ -116,8 +116,9 @@ def baseline_and_target(events: Sequence[dict], now: datetime, window_hours: int
     hour_end = now.replace(minute=0, second=0, microsecond=0)
     if hour_end < now:
         hour_end += timedelta(hours=1)
+    in_window = [event for event in events if window_start <= event["ts"] <= now]
     baseline = hourly_rows(events, window_start - timedelta(days=BASELINE_DAYS), window_start)
-    target = hourly_rows(events, window_start, hour_end)
+    target = hourly_rows(in_window, window_start, hour_end)
     first = min((event["ts"] for event in events), default=now).replace(minute=0, second=0, microsecond=0)
     return [row for row in baseline if row["hour_start"] >= first], target
 

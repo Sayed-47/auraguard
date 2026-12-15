@@ -92,7 +92,7 @@ function navLinks() {
   return [['home','home'], ['telemetry','signal'], ['history','history'], ['settings','settings']].map(([view, symbol]) => `<a class="nav-link ${state.view === view ? 'active' : ''}" href="#${view}" data-view="${view}" ${state.view === view ? 'aria-current="page"' : ''}>${icon(symbol, 18)}<span>${AG_I18N[preferences.lang].nav[view]}</span></a>`).join('') + `<a class="nav-link" href="./docs" target="_blank" rel="noopener">${icon('book', 18)}<span>Docs</span></a>`;
 }
 function renderShell() {
-  $('app').innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home" data-view="home" aria-label="AuraGuard home">${brand()}</a><nav class="side-nav" aria-label="Main navigation">${navLinks()}</nav><div class="side-tools"><span class="header-pill" id="header-source"><span class="dot"></span><span id="header-label">Waiting</span></span><button class="icon-button" data-action="theme" aria-label="Toggle night view" title="Toggle night view">${icon('moon', 17)}</button><button class="icon-button" data-action="lang" aria-label="Switch language" title="Switch language">${icon('globe', 17)}</button></div><div class="side-receiver"><strong>Room receiver</strong><span id="side-receiver-status">Not connected</span><span class="side-receiver-line" id="side-receiver-line">—</span><button class="btn btn-light" id="side-connect" data-action="setup">${icon('link', 14)}Connect</button></div></aside><div class="main-wrap"><main class="content" id="main" tabindex="-1"><div id="view"></div><footer class="footer"><span>AuraGuard <span class="footer-dot">·</span> Baby monitoring</span><span id="footer-status">Waiting for a local connection</span></footer></main></div></div><nav class="mobile-nav" aria-label="Mobile navigation">${navLinks()}</nav>`;
+  $('app').innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home" data-view="home" aria-label="AuraGuard home">${brand()}</a><nav class="side-nav" aria-label="Main navigation">${navLinks()}</nav><div class="side-tools"><span class="header-pill" id="header-source"><span class="dot"></span><span id="header-label">Waiting</span></span><button class="icon-button" data-action="theme" aria-label="Toggle night view" title="Toggle night view">${icon('moon', 17)}</button><button class="icon-button" data-action="lang" aria-label="Switch language" title="Switch language">${icon('globe', 17)}</button></div><div class="side-receiver"><strong data-room>${esc(preferences.room)}</strong><span id="side-receiver-status">Not connected</span><span class="side-receiver-line" id="side-receiver-line">—</span><button class="btn btn-light" id="side-connect" data-action="setup">${icon('link', 14)}Connect</button></div></aside><div class="main-wrap"><main class="content" id="main" tabindex="-1"><div id="view"></div><footer class="footer"><span>AuraGuard <span class="footer-dot">·</span> Baby monitoring</span><span id="footer-status">Waiting for a local connection</span></footer></main></div></div><nav class="mobile-nav" aria-label="Mobile navigation">${navLinks()}</nav>`;
   renderView();
 }
 function heading(title, label, action = '') {
@@ -281,8 +281,6 @@ function paint() {
   setPill('baby-pill',babyLabel,v.baby ? 'green' : v.fresh && babyLabel === 'No signal' ? 'amber' : 'gray');
   setPill('receiver-pill',receiverLabel,v.fresh ? 'green' : 'gray'); setPill('feed-pill',receiverLabel,v.fresh ? 'green' : 'gray'); setText('gateway-label',v.gateway ? 'Connected' : 'Not connected');
   const hasSession = state.receivedAt > 0;
-  setText('metric-armed',armedLabel); setText('metric-armed-caption',v.armed === false ? 'Alarms paused' : 'Room receiver'); if ($('metric-armed')) $('metric-armed').dataset.tone = v.armed === true ? 'green' : '';
-  setText('metric-age',shortAge(v.age)); setText('metric-age-caption',v.baby && d.signals && d.signals.rssi_dbm !== null ? `${d.signals.rssi_dbm} dBm · ${d.signals.rssi_quality} signal` : 'Reported signal age');
   setText('side-receiver-status',receiverLabel); $('side-connect')?.classList.toggle('hidden',v.fresh); setText('side-receiver-line',r.last_line || '—');
   if ($('donut-alerts')) {
     const counters = r.counters || {}, wander = counters.wander_reports || 0, alertTotal = (counters.fall_reports || 0) + (counters.cry_episodes || 0) + wander;
@@ -350,11 +348,15 @@ function beep() {
   } catch {toast('Alert audio is unavailable in this browser.');}
 }
 function switchTheme() {preferences.theme = preferences.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = preferences.theme; savePreferences(); $('theme-switch')?.setAttribute('aria-checked',preferences.theme === 'dark');}
+function applyLang() {
+  document.documentElement.lang = preferences.lang;
+  const label = AG_I18N[preferences.lang].actions.lang;
+  document.querySelectorAll('[data-action="lang"]').forEach(button => {button.title = label; button.setAttribute('aria-label', label);});
+}
 function switchLang() {
   preferences.lang = preferences.lang === 'bn' ? 'en' : 'bn';
-  document.documentElement.lang = preferences.lang;
   savePreferences();
-  const toggle = $('lang-toggle'); if (toggle) toggle.textContent = AG_I18N[preferences.lang].actions.lang;
+  applyLang();
   renderView();
 }
 function setupDialog() {
@@ -424,7 +426,7 @@ document.addEventListener('input',event => {if (event.target.id === 'event-searc
 document.addEventListener('submit',event => {if (event.target.id === 'ask-form') {event.preventDefault(); askQuestion(); return;} if (event.target.id !== 'preferences-form') return; event.preventDefault(); preferences.room = $('room-name').value.trim() || 'Baby’s room'; preferences.hour12 = $('time-format').value === 'true'; savePreferences(); state.eventsFingerprint = ''; paint(); toast('Preferences saved.');});
 window.addEventListener('hashchange',() => {const view = location.hash.slice(1); if (view !== state.view) navigate(view);});
 document.addEventListener('visibilitychange',() => {if (!document.hidden) {paint(); if (state.backendUrl && !state.connected && !state.connecting) connectGateway(true);}});
-document.documentElement.dataset.theme = preferences.theme; renderShell();
+document.documentElement.dataset.theme = preferences.theme; document.documentElement.lang = preferences.lang; renderShell(); applyLang();
 setInterval(() => {if (state.connected && Date.now() - state.receivedAt >= 6000) {state.connected = false; if (state.ws) state.ws.close();} paint();},1000);
 const localHost = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname) || location.hostname.endsWith('.local');
 /* The page is served by its own gateway, locally or hosted, so try that origin. A host with no gateway behind it is given up on after a few tries. */

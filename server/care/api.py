@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import asyncio
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 
 from . import simulate
-from .access import gate_mode, require_ingest
+from .access import gate_mode, require_ingest, require_report
 from .anomaly import DEFAULT_METHOD
 from .guardrails import DISCLAIMER
 from .notify import Notifier
@@ -33,6 +34,7 @@ _BRIDGE = {
     ("cry", "warning"): "CRY",
 }
 _BRIDGE_TITLES = {"Alarm acknowledged": "ACK", "Room unit reports link lost": "LINK_LOST", "Link restored": "OK", "Wearable connected": "OK"}
+_METRIC_KEYS = ("imu_g_peak", "stillness_ms", "audio_p2p_adc", "cry_prob", "cry_duration_sec")
 
 
 class CareService:
@@ -49,6 +51,9 @@ class CareService:
 
     def bridge_event(self, event: dict) -> None:
         """Mirror a live receiver event into the telemetry store."""
+        if event.get("title") == "Sound alert ended" and event.get("cry_duration_sec") is not None:
+            self.store.set_latest_cry_duration(self.infant, float(event["cry_duration_sec"]))
+            return
         kind = _BRIDGE_TITLES.get(event.get("title", "")) or _BRIDGE.get((event.get("type"), event.get("severity")))
         if kind is None:
             return
@@ -56,8 +61,12 @@ class CareService:
             ts = datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00"))
         except (KeyError, ValueError):
             ts = datetime.now(timezone.utc)
-        self.store.add_event({"infant": self.infant, "device": self.device, "ts": ts, "event_type": kind,
-                              "ble_link_alive": kind != "LINK_LOST", "system_armed": True if kind in {"FALL", "LINK_LOST"} else None})
+        row = {"infant": self.infant, "device": self.device, "ts": ts, "event_type": kind,
+               "ble_link_alive": kind != "LINK_LOST", "system_armed": True if kind in {"FALL", "LINK_LOST"} else None}
+        for key in _METRIC_KEYS:
+            if event.get(key) is not None:
+                row[key] = event[key]
+        self.store.add_event(row)
 
     def context(self, infant: str, window_hours: int, now: datetime | None = None) -> dict:
         now = now or datetime.now(timezone.utc)
@@ -86,8 +95,20 @@ def _public(result: dict, context: dict, notification: dict | None = None) -> di
 
 
 def register_care_routes(app: FastAPI, settings: Any) -> None:
-    database = getattr(settings, "database", None)
-    path = ":memory:" if str(database) == ":memory:" else Path(os.getenv("AURAGUARD_CARE_DB") or DEFAULT_DB)
+    """Open the care store. ``settings.database`` is the dashboard session file and is not reused.
+
+    ``:memory:`` keeps care rows in memory for tests. ``settings.care_database`` or
+    ``AURAGUARD_CARE_DB`` selects the care file. Mixing the two schemas in the
+    session file is not what this route does.
+    """
+    care_database = getattr(settings, "care_database", None)
+    session = getattr(settings, "database", None)
+    if care_database is not None:
+        path = care_database
+    elif str(session) == ":memory:" and not os.getenv("AURAGUARD_CARE_DB"):
+        path = ":memory:"
+    else:
+        path = Path(os.getenv("AURAGUARD_CARE_DB") or DEFAULT_DB)
     service = CareService(path)
     app.state.care = service
 
@@ -112,7 +133,7 @@ def register_care_routes(app: FastAPI, settings: Any) -> None:
     async def triage(body: TriageRequest, request: Request):
         mode, note = gate_mode(request, body.mode, "triage")
         context = service.context(body.baby_profile_id, body.window_hours)
-        result = service.triage.generate(context, body.caregiver_note, mode=mode, language=body.language)
+        result = await asyncio.to_thread(service.triage.generate, context, body.caregiver_note, mode, "optimized", "fast", None, True, body.language)
         if note and result["guardrails"]["fallback_reason"] is None:
             result["guardrails"]["fallback_reason"] = note
         report_id = service.store.add_report(body.baby_profile_id, body.window_hours, result)
@@ -122,7 +143,8 @@ def register_care_routes(app: FastAPI, settings: Any) -> None:
         return data
 
     @app.get("/api/v1/report/24h", summary="24-hour handoff report (JSON or Markdown)")
-    async def report(baby_profile_id: str = Query(default="anon_infant_demo", pattern=r"^[a-z0-9][a-z0-9_-]{2,39}$"), format: str = Query(default="json", pattern="^(json|markdown)$")):
+    async def report(request: Request, baby_profile_id: str = Query(default="anon_infant_demo", pattern=r"^[a-z0-9][a-z0-9_-]{2,39}$"), format: str = Query(default="json", pattern="^(json|markdown)$")):
+        require_report(request)
         context = service.context(baby_profile_id, 24)
         result = service.triage.generate(context, mode="deterministic")
         data = report_24h(baby_profile_id, context, result)
@@ -135,14 +157,14 @@ def register_care_routes(app: FastAPI, settings: Any) -> None:
         mode, note = gate_mode(request, body.mode, "demo")
         events, now = simulate.generate(body.scenario, body.seed)
         context = build_context(events, now, 24)
-        result = service.triage.generate(context, body.caregiver_note, mode=mode, language=body.language)
+        result = await asyncio.to_thread(service.triage.generate, context, body.caregiver_note, mode, "optimized", "fast", None, True, body.language)
         if note and result["guardrails"]["fallback_reason"] is None:
             result["guardrails"]["fallback_reason"] = note
         data = report_24h(simulate.INFANT, context, result)
         payload = {
             "scenario": body.scenario, "description": simulate.SCENARIOS[body.scenario],
             "synthetic": True, "note": "All telemetry in this response is simulated. cry_prob values are real outputs of the shipped cry classifier on synthetic audio.",
-            **_public(result, context, service.notifier.maybe_send(result["card"])), "hourly": data["hourly"], "notable_events": data["notable_events"],
+            **_public(result, context, {"sent": False, "reason": "synthetic"}), "hourly": data["hourly"], "notable_events": data["notable_events"],
             "report_markdown": report_markdown(data),
         }
         if note:

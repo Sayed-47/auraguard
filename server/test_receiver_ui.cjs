@@ -130,3 +130,13 @@ test('other profiles and non-live streams are rejected', () => {
   assert.throws(() => profile.normalize({...snapshots.normal,mode:'sample'}),/live/);
   assert.throws(() => profile.normalize({...snapshots.normal,protocol:'baby-ble-v5'}),/uno-room-v1/);
 });
+test('wander counters stay on the live snapshot', () => {
+  assert.equal(profile.empty().receiver.counters.wander_reports, 0);
+  assert.equal(profile.empty().receiver.wander_active, null);
+  const kept = profile.normalize({
+    ...snapshots.normal,
+    receiver: {...snapshots.normal.receiver, wander_active: true, counters: {...snapshots.normal.receiver.counters, wander_reports: 3}}
+  });
+  assert.equal(kept.receiver.wander_active, true);
+  assert.equal(kept.receiver.counters.wander_reports, 3);
+});

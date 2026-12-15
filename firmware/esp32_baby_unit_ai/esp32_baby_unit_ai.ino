@@ -249,7 +249,7 @@ bool initMPU() {
 }
 
 // one 14-byte burst read: accel xyz, temp, gyro xyz. allZero = chip reset/loose wire, never feed it to the AI.
-bool readMotion(float &g, float &gm, bool &allZero) {
+bool readMotion(float &g, float &gm, bool &allZero, bool storeSample) {
   Wire.beginTransmission(mpuAddr); Wire.write(0x3B);
   if (Wire.endTransmission(false) != 0 || Wire.requestFrom(mpuAddr, 14) != 14) return false;
   int16_t v[7];
@@ -259,10 +259,14 @@ bool readMotion(float &g, float &gm, bool &allZero) {
   float gx = v[4] / gyroLSB, gy = v[5] / gyroLSB, gz = v[6] / gyroLSB;
   g = sqrt(x * x + y * y + z * z);
   gm = sqrt(gx * gx + gy * gy + gz * gz);
-  ringAx[ringPos] = x; ringAy[ringPos] = y; ringAz[ringPos] = z;
-  ringSvm[ringPos] = g; ringGmag[ringPos] = gm;
-  ringPos = (ringPos + 1) % MOTION_N;
-  if (ringFill < MOTION_N) ringFill++;
+  // Fall logic may sample at 5 ms. The classifier window is 100 samples at 50 Hz;
+  // jerk in motionFeatures() multiplies by 50, so only those samples enter the ring.
+  if (storeSample) {
+    ringAx[ringPos] = x; ringAy[ringPos] = y; ringAz[ringPos] = z;
+    ringSvm[ringPos] = g; ringGmag[ringPos] = gm;
+    ringPos = (ringPos + 1) % MOTION_N;
+    if (ringFill < MOTION_N) ringFill++;
+  }
   return true;
 }
 
@@ -583,7 +587,10 @@ void loop() {
   if (mpuAddr && now - lastSample >= 5) {
     lastSample = now;
     float a, gm; bool z = false;
-    if (readMotion(a, gm, z)) {
+    static unsigned long lastRing = 0;
+    bool storeAi = now - lastRing >= MOTION_SAMPLE_MS;
+    if (readMotion(a, gm, z, storeAi)) {
+      if (storeAi) lastRing = now;
       if (z) {
         zeroCount++; freefallCount = 0; lastA = 0;
         if (watching) faultSinceTrigger = true;

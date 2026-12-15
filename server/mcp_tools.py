@@ -18,8 +18,12 @@ import os
 from pathlib import Path
 from typing import Any
 
-from server.ai.docs_retrieval import Bm25Index, load_corpus
-from server.state import Monitor, Store
+try:
+    from server.ai.docs_retrieval import Bm25Index, load_corpus
+    from server.state import Monitor, Store
+except ImportError:  # server/ on sys.path
+    from ai.docs_retrieval import Bm25Index, load_corpus
+    from state import Monitor, Store
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 WEIGHTS_DIR = PROJECT_ROOT / "server" / "ai" / "weights"
@@ -73,6 +77,9 @@ class ToolBox:
             "diagnostics": snapshot["diagnostics"],
         }
         receiver = snapshot.get("receiver")
+        status["live_serial"] = snapshot["connection"]["serial"]
+        if not snapshot["connection"]["serial"]:
+            status["note"] = "No serial port is open in this process. Live flags stay waiting until a gateway is attached. Stored events are still readable."
         if receiver:
             status["receiver"] = {
                 "status": receiver["status"],

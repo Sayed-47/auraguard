@@ -20,6 +20,9 @@ from collections import defaultdict
 from fastapi import HTTPException, Request
 
 
+MAX_RATE_KEYS = 4096
+
+
 class SlidingWindow:
     def __init__(self) -> None:
         self._hits: dict[str, list[float]] = defaultdict(list)
@@ -35,6 +38,10 @@ class SlidingWindow:
             return False
         recent.append(now)
         self._hits[key] = recent
+        if len(self._hits) > MAX_RATE_KEYS:
+            oldest = min(self._hits, key=lambda name: self._hits[name][-1] if self._hits[name] else 0.0)
+            if oldest != key:
+                self._hits.pop(oldest, None)
         return True
 
 
@@ -42,7 +49,7 @@ limiter = SlidingWindow()
 
 
 # Defaults. AURAGUARD_RATE_PER_MINUTE overrides every route, which is what the tests use.
-ROUTE_LIMITS = {"telemetry": 30, "control": 30, "triage": 10, "demo": 10, "ask": 10}
+ROUTE_LIMITS = {"telemetry": 30, "control": 30, "triage": 10, "demo": 10, "ask": 10, "report": 10}
 
 
 def configured_token() -> str:
@@ -69,6 +76,16 @@ def token_matches(request: Request, secrets: list[str] | None = None) -> bool:
 
 
 def client_key(request: Request) -> str:
+    """Address the limit applies to.
+
+    Heroku appends the connecting client as the last ``X-Forwarded-For`` hop.
+    The key does not include the bearer token: rotating ``Authorization``
+    values must not open a new bucket or grow the window table.
+    """
+    forwarded = request.headers.get("x-forwarded-for", "")
+    parts = [part.strip() for part in forwarded.split(",") if part.strip()]
+    if parts:
+        return parts[-1][:64]
     return request.client.host if request.client else "unknown"
 
 
@@ -81,8 +98,7 @@ def enforce_rate_limit(request: Request, route: str = "telemetry") -> None:
         limit = int(specific) if specific else ROUTE_LIMITS.get(route, 30)
     if limit < 1:
         limit = 1
-    identity = presented_token(request)[:8] or "anon"
-    if not limiter.allow(f"{route}:{client_key(request)}:{identity}", limit, 60.0):
+    if not limiter.allow(f"{route}:{client_key(request)}", limit, 60.0):
         raise HTTPException(status_code=429, detail="Too many requests. Try again in a minute.", headers={"Retry-After": "60"})
 
 
@@ -92,6 +108,14 @@ def require_ingest(request: Request) -> None:
     secrets = [item for item in (configured_token(), device_token()) if item]
     if secrets and not token_matches(request, secrets):
         raise HTTPException(status_code=401, detail="A bearer token is required to post telemetry.")
+
+
+def require_report(request: Request) -> None:
+    """401 when an API token is configured. A device token cannot read a care report."""
+    enforce_rate_limit(request, "report")
+    api = configured_token()
+    if api and not token_matches(request, [api]):
+        raise HTTPException(status_code=401, detail="A bearer token is required to read a care report.")
 
 
 def require_control(request: Request) -> None:

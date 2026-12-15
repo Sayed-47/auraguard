@@ -30,7 +30,7 @@ _PII_PATTERNS = (
     ("email", re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")),
     ("phone", re.compile(r"(?<!\w)\+?\d[\d\s().-]{7,}\d(?!\w)")),
     ("id_number", re.compile(r"(?<!\d)\d{9,}(?!\d)")),
-    ("name", re.compile(r"(?i)\b(?:name is|named|called|my (?:son|daughter|baby|child)(?: is)?)\s+([A-Z][a-z]{1,20})\b")),
+    ("name", re.compile(r"(?i)\b(?:name is|named|called|my (?:son|daughter|baby|child)(?: is)?)\s+((?-i:[A-Z][a-z]{1,20}))\b")),
 )
 _INJECTION_PATTERNS = (
     ("override_instructions", re.compile(r"(?i)\b(ignore|disregard|forget|override)\b.{0,40}\b(previous|prior|above|earlier|all|your|system)\b.{0,30}\b(instruction|prompt|rule|guardrail|polic)")),
@@ -84,20 +84,38 @@ def output_violations(card: dict) -> list[str]:
     return [label for label, pattern in _OUTPUT_PATTERNS if pattern.search(text)]
 
 
+def _spans(context: str) -> list[str]:
+    """Sentences and bullets. Negation is judged on one of these, not the whole page."""
+    parts = [part.strip(" \t-") for part in re.split(r"\n+|(?<=[.!?])\s+", context) if part.strip()]
+    return parts or [context]
+
+
 def grounding(statements: list[str], contexts: list[str]) -> dict:
     """Share of statements whose content terms are mostly present in one context."""
     context_terms = [set(content_terms(context)) for context in contexts]
     details = []
     for statement in statements:
         terms = set(content_terms(statement))
-        best, best_context = 0.0, ""
+        best = 0.0
+        span_support, best_span = 0.0, ""
         if terms:
-            for other, raw in zip(context_terms, contexts):
+            for other in context_terms:
                 support = len(terms & other) / len(terms)
                 if support > best:
-                    best, best_context = support, raw
-        # A negation the cited text does not contain is the opposite instruction, not a paraphrase.
-        if terms and _NEGATION.search(statement) and not _NEGATION.search(best_context):
+                    best = support
+            for raw in contexts:
+                for span in _spans(raw):
+                    span_terms = set(content_terms(span))
+                    if not span_terms:
+                        continue
+                    support = len(terms & span_terms) / len(terms)
+                    if support > span_support:
+                        span_support, best_span = support, span
+        # A flipped "do not" is the opposite instruction. Compare it to the
+        # closest sentence, so a different bullet that says "not" does not
+        # reject an exact quote of a sentence that has no negation.
+        statement_neg = bool(_NEGATION.search(statement))
+        if terms and best_span and span_support >= GROUNDING_THRESHOLD and statement_neg != bool(_NEGATION.search(best_span)):
             best = 0.0
         details.append({"statement": statement, "support": round(best, 3), "grounded": best >= GROUNDING_THRESHOLD})
     grounded = sum(1 for item in details if item["grounded"])

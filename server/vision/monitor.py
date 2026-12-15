@@ -58,13 +58,14 @@ class VisionMonitor(threading.Thread):
     def stop(self) -> None:
         self._stop_event.set()
         self.source.close()
+        if self.is_alive() and threading.current_thread() is not self:
+            self.join(timeout=2)
 
     def _set_camera(self, ok: bool) -> None:
         if ok and self._camera_ok is not True:
             self._camera_ok = True
             self._camera_lost_since = None
-            if self._camera_ok is not None:
-                self._emit("connection", "info", "Camera feed connected", f"Video activity monitoring is running on {self.source.name}.")
+            self._emit("connection", "info", "Camera feed connected", f"Video activity monitoring is running on {self.source.name}.")
         elif not ok:
             if self._camera_ok is not False and self._camera_lost_since is None:
                 self._camera_lost_since = time.time()

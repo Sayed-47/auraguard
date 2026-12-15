@@ -32,7 +32,6 @@ INFANT = "anon_infant_demo"
 DEVICE = "auraguard-sim-01"
 _WEIGHTS = Path(__file__).resolve().parents[1] / "ai" / "weights" / "cry.json"
 _cry_model = None
-_score_audio = True
 
 
 def cry_probability(rng: random.Random) -> float:
@@ -49,11 +48,11 @@ def _event(ts: datetime, kind: str, **fields) -> dict:
     return row
 
 
-def _cry(ts: datetime, seconds: float, rng: random.Random) -> dict:
-    return _event(ts, "CRY", cry_duration_sec=round(seconds), cry_prob=cry_probability(rng) if _score_audio else None, audio_p2p_adc=rng.randint(700, 1800), imu_g_peak=round(rng.uniform(1.0, 1.4), 2))
+def _cry(ts: datetime, seconds: float, rng: random.Random, score_audio: bool = True) -> dict:
+    return _event(ts, "CRY", cry_duration_sec=round(seconds), cry_prob=cry_probability(rng) if score_audio else None, audio_p2p_adc=rng.randint(700, 1800), imu_g_peak=round(rng.uniform(1.0, 1.4), 2))
 
 
-def baseline_day(day_start: datetime, rng: random.Random, until: datetime | None = None) -> list[dict]:
+def baseline_day(day_start: datetime, rng: random.Random, until: datetime | None = None, score_audio: bool = True) -> list[dict]:
     events = []
     for slot in range(144):  # a 10-minute movement summary alongside the heartbeat
         ts = day_start + timedelta(minutes=10 * slot)
@@ -63,7 +62,7 @@ def baseline_day(day_start: datetime, rng: random.Random, until: datetime | None
     for hour in range(0, 24, 3):
         if rng.random() < 0.92:
             ts = day_start + timedelta(hours=hour, minutes=rng.uniform(5, 50))
-            events.append(_cry(ts, rng.uniform(100, 280), rng))
+            events.append(_cry(ts, rng.uniform(100, 280), rng, score_audio))
     return [event for event in events if until is None or event["ts"] < until]
 
 
@@ -73,21 +72,19 @@ def generate(scenario: str = "reflux_escalation", seed: int = 7, now: datetime =
     ``score_audio=False`` skips the cry classifier (cry_prob is then None); the
     anomaly eval uses it because it only needs event timing.
     """
-    global _score_audio
-    _score_audio = score_audio
     if scenario not in SCENARIOS:
         raise ValueError(f"unknown scenario: {scenario}")
     rng = random.Random(f"{scenario}:{seed}")
     events: list[dict] = []
     first_day = (now - timedelta(days=8)).replace(hour=now.hour)
     for day in range(8):
-        events += baseline_day(first_day + timedelta(days=day), rng, until=now)
+        events += baseline_day(first_day + timedelta(days=day), rng, until=now, score_audio=score_audio)
     night = now.replace(hour=0, minute=0)
 
     if scenario == "reflux_escalation":
         for minute, low, high in ((80, 360, 600), (115, 420, 660), (150, 480, 720), (185, 480, 720), (220, 420, 720), (260, 360, 600), (300, 200, 260), (335, 180, 240)):
             ts = night + timedelta(minutes=minute + rng.uniform(-4, 4))
-            events.append(_cry(ts, rng.uniform(low, high), rng))
+            events.append(_cry(ts, rng.uniform(low, high), rng, score_audio))
         for minute in range(65, 290, 9):
             if rng.random() < 0.6:
                 events.append(_event(night + timedelta(minutes=minute, seconds=rng.uniform(5, 50)), "OK", imu_g_peak=round(rng.uniform(1.55, 2.4), 2)))
@@ -96,7 +93,7 @@ def generate(scenario: str = "reflux_escalation", seed: int = 7, now: datetime =
         events.append(_event(fall - timedelta(seconds=95), "OK", imu_g_peak=2.21))
         events.append(_event(fall - timedelta(seconds=40), "OK", imu_g_peak=1.94))
         events.append(_event(fall, "FALL", imu_g_peak=round(rng.uniform(2.9, 3.6), 2), stillness_ms=rng.randint(2000, 2400)))
-        events.append(_cry(fall + timedelta(seconds=12), rng.uniform(200, 320), rng))
+        events.append(_cry(fall + timedelta(seconds=12), rng.uniform(200, 320), rng, score_audio))
         events.append(_event(fall + timedelta(seconds=41), "ACK"))
     elif scenario == "link_loss":
         cutoff = now - timedelta(minutes=4)
