@@ -16,7 +16,7 @@
 | **Last Updated** | `2026-12-12` |
 | **Platform** | Dual ESP32 (`ESP32-D0WD-V3` / `NodeMCU-32S`), Arduino-ESP32 Core `3.3.x` |
 | **Architecture** | **Direct Native ESP32-to-ESP32 BLE** (No HC-05 module, no UART bridge — Service `0xFFE0` / Char `0xFFE1`) |
-| **Current Status** | **Designed & Software Cross-Checked (`v2.0`)** — Pending physical reassembly & bench testing |
+| **Current Status** | **Compiled, flashed and BLE-linked on hardware (`v2.0`, 2026-12-15)** — alarm paths and calibration in Section 8 still pending |
 
 ## 1. AI Agent Handoff Rules & Non-Negotiable Constraints
 
@@ -106,6 +106,7 @@ flowchart LR
 | Baby -> Room | `"OK\n"` | Every `1000 ms` while linked | Updates `lastLinkMsgMs`, sets `linkAlive = true`, clears `linkLossMuted` |
 | Baby -> Room | `"FALL\n"` | Immediate on confirmed fall or `BOOT` press; repeats every `2000 ms` until ACK | Updates `lastLinkMsgMs`; if `systemArmed`, latches `fallAlarmActive = true` |
 | Baby -> Room | `"CRY\n"` | Every `1000 ms` while `cryActive == true` | Updates `lastLinkMsgMs` and `lastCryMsgMs`, sets `cryActive = true` |
+| Baby -> Room | `"T,<g*100>,<mic p2p>,<rssi dBm>\n"` | Every `250 ms` while linked | Display telemetry only: logged for the gateway, updates `lastLinkMsgMs`, never changes an alarm. An empty field means no reading |
 | Room -> Baby | `"ACK\n"` | Sent immediately via `BLE Notify` on Room `ACK` button press | Clears `fallState` to `FALL_IDLE` on Baby Unit |
 
 ### 3.4 Timing & Threshold Constants
@@ -251,7 +252,8 @@ flowchart LR
  * Direct BLE Protocol (Client -> Room Unit ESP32 Server):
  *   Target        : Service UUID 0xFFE0 or Name "BabyGuardian-Room"
  *   Char UUID     : 0xFFE1 (NOTIFY + WRITE-WITH-RESPONSE; never touch FFE2)
- *   TX Lines      : "OK\n" (1000 ms), "FALL\n", "CRY\n" (1000 ms while active)
+ *   TX Lines      : "OK\n" (1000 ms), "FALL\n", "CRY\n" (1000 ms while active),
+ *                   "T,<g*100>,<mic p2p>,<rssi dBm>\n" (250 ms, display telemetry only)
  *   RX Lines      : "ACK\n"
  *
  * WARNING: Pressing BOOT (GPIO 0) triggers "FALL\n" and rings the real Room Unit alarm.
@@ -286,6 +288,8 @@ static constexpr uint32_t FALL_RESEND_MS     = 2000;
 static constexpr uint32_t BLE_RECONNECT_MS   = 3000;
 static constexpr uint32_t MPU_HEALTH_MS      = 1000;
 static constexpr uint32_t BTN_DEBOUNCE_MS    = 50;
+static constexpr uint32_t TELEMETRY_MS       = 250;   // "T,..." display telemetry period
+static constexpr uint32_t RSSI_POLL_MS       = 1000;  // BLE link RSSI poll period
 
 // Fall detection parameters (tune on real hardware)
 static constexpr float    IMPACT_G_THRESH    = 2.6f;   // Impact spike threshold (g)
@@ -339,6 +343,13 @@ static uint32_t  lastCrySendMs       = 0;
 
 static uint32_t  lastHeartbeatMs     = 0;
 
+// Display telemetry (never used for alarm decisions)
+static float     telPeakG            = NAN;  // sample furthest from 1 g since the last T line
+static int       telMaxP2p           = -1;   // loudest mic window since the last T line
+static int       telRssi             = 0;    // last link RSSI in dBm; 0 = unknown
+static uint32_t  lastTelemetryMs     = 0;
+static uint32_t  lastRssiPollMs      = 0;
+
 // Demo button debounce state
 static bool      lastBtnRaw          = HIGH;
 static bool      btnStableState      = HIGH;
@@ -388,15 +399,17 @@ class BabyScanCallbacks : public BLEAdvertisedDeviceCallbacks {
 };
 
 // ===================== BLE HELPERS ===============================
-static bool sendBleLine(const char* line) {
+static bool sendBleLine(const char* line, bool logTx = true) {
   if (!bleConnected || pRemoteChar == nullptr) {
     return false;
   }
   size_t len = strlen(line);
   // Write-with-response on 0xFFE1
   pRemoteChar->writeValue(reinterpret_cast<uint8_t*>(const_cast<char*>(line)), len, true);
-  Serial.print(F("[BLE TX] "));
-  Serial.print(line);
+  if (logTx) {
+    Serial.print(F("[BLE TX] "));
+    Serial.print(line);
+  }
   return true;
 }
 
@@ -566,6 +579,9 @@ static void updateFallDetector(uint32_t now) {
   float gy = ay / 4096.0f;
   float gz = az / 4096.0f;
   float gMag = sqrtf(gx * gx + gy * gy + gz * gz);
+  if (isnan(telPeakG) || fabsf(gMag - 1.0f) > fabsf(telPeakG - 1.0f)) {
+    telPeakG = gMag;
+  }
 
   switch (fallState) {
     case FALL_IDLE:
@@ -613,6 +629,7 @@ static void updateCryDetector(uint32_t now) {
 
   if (now - winStartMs >= MIC_WINDOW_MS) {
     int p2p = maxVal - minVal;
+    if (p2p > telMaxP2p) telMaxP2p = p2p;
     winStartMs = now;
     minVal = 4095;
     maxVal = 0;
@@ -658,6 +675,44 @@ static void updateDemoButton(uint32_t now) {
       lastFallSendMs = 0;
     }
   }
+}
+
+// ===================== DISPLAY TELEMETRY =========================
+// "T,<g*100>,<mic p2p>,<rssi>\n" every 250 ms for the dashboard traces.
+// An empty field means "no reading". The Room Unit and the alarm logic
+// never act on this line.
+static void updateTelemetry(uint32_t now) {
+  if (!bleConnected) {
+    telRssi = 0;
+    return;
+  }
+  if (now - lastRssiPollMs >= RSSI_POLL_MS) {
+    lastRssiPollMs = now;
+    telRssi = (pClient != nullptr) ? pClient->getRssi() : 0;
+  }
+  if (now - lastTelemetryMs < TELEMETRY_MS) return;
+  lastTelemetryMs = now;
+
+  char gField[8]    = "";
+  char micField[8]  = "";
+  char rssiField[8] = "";
+  if (!isnan(telPeakG)) {
+    int g100 = static_cast<int>(telPeakG * 100.0f + 0.5f);
+    if (g100 > 1600) g100 = 1600;
+    snprintf(gField, sizeof(gField), "%d", g100);
+  }
+  if (telMaxP2p >= 0) {
+    snprintf(micField, sizeof(micField), "%d", telMaxP2p);
+  }
+  if (telRssi < 0) {
+    snprintf(rssiField, sizeof(rssiField), "%d", telRssi);
+  }
+  telPeakG  = NAN;
+  telMaxP2p = -1;
+
+  char line[32];
+  snprintf(line, sizeof(line), "T,%s,%s,%s\n", gField, micField, rssiField);
+  sendBleLine(line, false);
 }
 
 // ===================== SETUP & LOOP ==============================
@@ -706,6 +761,8 @@ void loop() {
     lastHeartbeatMs = now;
     sendBleLine("OK\n");
   }
+
+  updateTelemetry(now);
 }
 ```
 
@@ -880,6 +937,13 @@ static void handleLine(const char* line, uint32_t now) {
       cryMuted = false;
     }
     cryActive = true;
+  } else if (line[0] == 'T' && line[1] == ',') {
+    // Display telemetry from the Baby Unit ("T,<g*100>,<mic p2p>,<rssi>").
+    // Logged above for the gateway; it proves the link but drives no alarm.
+    hasEverLinked = true;
+    linkAlive     = true;
+    linkLossMuted = false;
+    lastLinkMsgMs = now;
   } else {
     Serial.print(F("[WARN] Unknown msg: "));
     Serial.println(line);
@@ -1071,6 +1135,25 @@ Check off each step only after testing on physical hardware:
 - [ ] **Link-Loss & Auto-Reconnect Test:** Powering off Baby Unit triggers Room Yellow blink + double-beep after `5 s`; powering Baby Unit back on automatically reconnects without rebooting Room Unit.
 - [ ] **I2C Fault Injection:** Briefly interrupting MPU6050 recovers bus automatically and preserves any pending `FALL_WAIT_STILLNESS` state.
 
+### Bench Log 2026-12-15 (first bring-up, USB-powered boards)
+
+Observed over USB serial and the gateway log; LEDs and buzzer were not watched, so no item above is ticked yet.
+
+| Checklist item | Observed | Still open |
+| :--- | :--- | :--- |
+| Compile | Both sketches build without warnings on Arduino-ESP32 `3.3.11`, board `esp32:esp32:nodemcu-32s` (baby 86 % of flash, room 83 %). | — |
+| Room Unit Server Boot | Room unit prints `[BLE] Advertising as "BabyGuardian-Room" (Service 0xFFE0 / Char 0xFFE1).` and `[STATE]` lines. It was already carrying this firmware and was not reflashed from this build. | Confirm no HC-05 is attached. |
+| Baby Unit Bring-Up | Baby unit flashed from this build (hashes verified); prints `[MPU] Initialized at 0x68.` | `~1.0 g` at rest and the `GPIO 34` baseline were not measured. |
+| Direct BLE Link Lock | Baby unit discovers the room unit, links on `0xFFE0`/`0xFFE1` and sends `OK` every `1 s`; room unit logs `[BLE RX] OK`. | Green LED not observed. |
+| Link-Loss & Auto-Reconnect | While the baby unit was being reflashed the link dropped, and it relinked without the room unit being rebooted. | Yellow blink and double-beep not observed. |
+| Cry Path Test | Loud sound near the mic produced `CRY`; the gateway logged two sound alerts that each cleared after quiet. | Yellow LED and the `3.5 s` clear time not observed. |
+| Fall Demo & ACK Round-Trip | Baby `BOOT` produced `FALL`; the room unit printed `[ALARM] FALL latched!` when armed and `[INFO] FALL received while DISARMED.` when not. | ACK round trip not run (no ACK button was found on the bench build); red LED and buzzer not observed. |
+| ARM Toggle Test | `[STATE] ARMED` / `[STATE] DISARMED` followed the ARM control. The unit printed `DISARMED` right after boot, which suggests a latching switch on `GPIO 19` while `ARM_IS_TOGGLE_SWITCH` is `false`. | LED behaviour not observed; confirm the switch type. |
+| Display telemetry (`T` line) | Baby unit reflashed with the `T` line; readings arrived every `~250 ms` (for example `1.05 g`, mic `34`, `-57 dBm`) and the `OK` heartbeat stayed at `1000 ms ± 7 ms`. The room unit still ran the earlier build and echoed each line as `[WARN] Unknown msg`, which the gateway ignores. | Room unit not reflashed with the `T` branch. Effect of the extra BLE writes on fall detection not measured. |
+| I2C Fault Injection, Power Check | Not run. | All. |
+
+Flashing note: on these NodeMCU-32S boards the automatic download-mode reset did not work (`Wrong boot mode detected (0x13)`); hold `BOOT` while the upload connects.
+
 ### Measured Bench Calibration Log (Fill After Testing)
 
 | Parameter | Default Value | Bench-Measured Value | Date Verified | Notes |
@@ -1085,3 +1168,5 @@ Check off each step only after testing on physical hardware:
 | :--- | :--- | :--- | :--- |
 | `v1.0` | `2026-12-12` | Created full dual-ESP32 architecture (migrated Room Unit from Arduino Uno to second ESP32), fixed Room Unit `"CRY\n"` handling, locked pin maps & 3.3 V safety checks, added v5 MPU6050 I2C recovery preserving fall candidates, and wrote complete Arduino-ESP32 Core `3.3.x` sketches for both units. | No (Designed) |
 | `v2.0` | `2026-12-12` | **Removed BLE `"HC-05"` module completely.** Upgraded to **Direct Native ESP32-to-ESP32 BLE** (Room ESP32 = GATT Server advertising `"BabyGuardian-Room"` on `0xFFE0`/`0xFFE1`; Baby ESP32 = GATT Client auto-discovering `0xFFE0`). Removed `Serial2` (`GPIO 16/17`), UART baud config, and `TXD` voltage-divider requirement; added automatic BLE re-advertising on disconnect; updated both sketches, diagrams, and verification checklist. | No (Designed) |
+| `v2.0` | `2026-12-15` | First hardware bring-up, no code change: both sketches compiled on core `3.3.11`, baby unit flashed, BLE link and `OK` heartbeat observed, gateway `esp32-room-v2` read the room unit live. See Bench Log in Section 8. | Partly (link only; alarm paths open) |
+| `v2.1` | `2026-12-15` | Added the display telemetry line `T,<g*100>,<mic p2p>,<rssi dBm>` (baby unit, every `250 ms`, peak-hold between lines, RSSI polled each second) and a room-unit branch that accepts it without a warning. Alarm logic unchanged. Sections 3.3 and 7 updated. | Baby unit: yes, readings observed. Room unit branch: compiled, not flashed |

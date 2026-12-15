@@ -51,6 +51,18 @@ class SimulationTests(unittest.TestCase):
         # the ACK for a fall near the end of the loop arrives 8 s later, in the next loop
         self.assertIn(monitor.receiver_counts["fall_reports"] - monitor.receiver_counts["acknowledgments"], (0, 1))
 
+    def test_motion_telemetry_is_the_recording_and_nothing_else(self):
+        monitor = Monitor(Store(":memory:"), protocol="esp32-room-v2")
+        transport = SimulatedTransport(monitor)
+        transport.step()  # boot, then the first second of the REST recording
+        self.assertEqual(len(transport.pending_telemetry), 4)
+        for line in transport.pending_telemetry:
+            self.assertRegex(line, r"^T,\d{2,4},,$")  # acceleration only: no sound level, no signal strength
+            self.assertTrue(monitor.ingest_line(f"[BLE RX] {line}"))
+        sample = monitor.snapshot()["signals"]["samples"][-1]
+        self.assertAlmostEqual(sample[1], 1.0, delta=0.15)  # at rest the recording reads about 1 g
+        self.assertEqual(sample[2:], [None, None])
+
     def test_falls_come_only_from_impact_recordings(self):
         monitor = Monitor(Store(":memory:"), protocol="esp32-room-v2")
         transport = SimulatedTransport(monitor)

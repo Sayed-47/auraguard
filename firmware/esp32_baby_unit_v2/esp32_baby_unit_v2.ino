@@ -12,7 +12,8 @@
  * Direct BLE Protocol (Client -> Room Unit ESP32 Server):
  *   Target        : Service UUID 0xFFE0 or Name "BabyGuardian-Room"
  *   Char UUID     : 0xFFE1 (NOTIFY + WRITE-WITH-RESPONSE; never touch FFE2)
- *   TX Lines      : "OK\n" (1000 ms), "FALL\n", "CRY\n" (1000 ms while active)
+ *   TX Lines      : "OK\n" (1000 ms), "FALL\n", "CRY\n" (1000 ms while active),
+ *                   "T,<g*100>,<mic p2p>,<rssi dBm>\n" (250 ms, display telemetry only)
  *   RX Lines      : "ACK\n"
  *
  * WARNING: Pressing BOOT (GPIO 0) triggers "FALL\n" and rings the real Room Unit alarm.
@@ -47,6 +48,8 @@ static constexpr uint32_t FALL_RESEND_MS     = 2000;
 static constexpr uint32_t BLE_RECONNECT_MS   = 3000;
 static constexpr uint32_t MPU_HEALTH_MS      = 1000;
 static constexpr uint32_t BTN_DEBOUNCE_MS    = 50;
+static constexpr uint32_t TELEMETRY_MS       = 250;   // "T,..." display telemetry period
+static constexpr uint32_t RSSI_POLL_MS       = 1000;  // BLE link RSSI poll period
 
 // Fall detection parameters (tune on real hardware)
 static constexpr float    IMPACT_G_THRESH    = 2.6f;   // Impact spike threshold (g)
@@ -100,6 +103,13 @@ static uint32_t  lastCrySendMs       = 0;
 
 static uint32_t  lastHeartbeatMs     = 0;
 
+// Display telemetry (never used for alarm decisions)
+static float     telPeakG            = NAN;  // sample furthest from 1 g since the last T line
+static int       telMaxP2p           = -1;   // loudest mic window since the last T line
+static int       telRssi             = 0;    // last link RSSI in dBm; 0 = unknown
+static uint32_t  lastTelemetryMs     = 0;
+static uint32_t  lastRssiPollMs      = 0;
+
 // Demo button debounce state
 static bool      lastBtnRaw          = HIGH;
 static bool      btnStableState      = HIGH;
@@ -149,15 +159,17 @@ class BabyScanCallbacks : public BLEAdvertisedDeviceCallbacks {
 };
 
 // ===================== BLE HELPERS ===============================
-static bool sendBleLine(const char* line) {
+static bool sendBleLine(const char* line, bool logTx = true) {
   if (!bleConnected || pRemoteChar == nullptr) {
     return false;
   }
   size_t len = strlen(line);
   // Write-with-response on 0xFFE1
   pRemoteChar->writeValue(reinterpret_cast<uint8_t*>(const_cast<char*>(line)), len, true);
-  Serial.print(F("[BLE TX] "));
-  Serial.print(line);
+  if (logTx) {
+    Serial.print(F("[BLE TX] "));
+    Serial.print(line);
+  }
   return true;
 }
 
@@ -327,6 +339,9 @@ static void updateFallDetector(uint32_t now) {
   float gy = ay / 4096.0f;
   float gz = az / 4096.0f;
   float gMag = sqrtf(gx * gx + gy * gy + gz * gz);
+  if (isnan(telPeakG) || fabsf(gMag - 1.0f) > fabsf(telPeakG - 1.0f)) {
+    telPeakG = gMag;
+  }
 
   switch (fallState) {
     case FALL_IDLE:
@@ -374,6 +389,7 @@ static void updateCryDetector(uint32_t now) {
 
   if (now - winStartMs >= MIC_WINDOW_MS) {
     int p2p = maxVal - minVal;
+    if (p2p > telMaxP2p) telMaxP2p = p2p;
     winStartMs = now;
     minVal = 4095;
     maxVal = 0;
@@ -419,6 +435,44 @@ static void updateDemoButton(uint32_t now) {
       lastFallSendMs = 0;
     }
   }
+}
+
+// ===================== DISPLAY TELEMETRY =========================
+// "T,<g*100>,<mic p2p>,<rssi>\n" every 250 ms for the dashboard traces.
+// An empty field means "no reading". The Room Unit and the alarm logic
+// never act on this line.
+static void updateTelemetry(uint32_t now) {
+  if (!bleConnected) {
+    telRssi = 0;
+    return;
+  }
+  if (now - lastRssiPollMs >= RSSI_POLL_MS) {
+    lastRssiPollMs = now;
+    telRssi = (pClient != nullptr) ? pClient->getRssi() : 0;
+  }
+  if (now - lastTelemetryMs < TELEMETRY_MS) return;
+  lastTelemetryMs = now;
+
+  char gField[8]    = "";
+  char micField[8]  = "";
+  char rssiField[8] = "";
+  if (!isnan(telPeakG)) {
+    int g100 = static_cast<int>(telPeakG * 100.0f + 0.5f);
+    if (g100 > 1600) g100 = 1600;
+    snprintf(gField, sizeof(gField), "%d", g100);
+  }
+  if (telMaxP2p >= 0) {
+    snprintf(micField, sizeof(micField), "%d", telMaxP2p);
+  }
+  if (telRssi < 0) {
+    snprintf(rssiField, sizeof(rssiField), "%d", telRssi);
+  }
+  telPeakG  = NAN;
+  telMaxP2p = -1;
+
+  char line[32];
+  snprintf(line, sizeof(line), "T,%s,%s,%s\n", gField, micField, rssiField);
+  sendBleLine(line, false);
 }
 
 // ===================== SETUP & LOOP ==============================
@@ -467,4 +521,6 @@ void loop() {
     lastHeartbeatMs = now;
     sendBleLine("OK\n");
   }
+
+  updateTelemetry(now);
 }

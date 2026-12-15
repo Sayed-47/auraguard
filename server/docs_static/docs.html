@@ -132,7 +132,7 @@
                 <span class="flow-arrow" aria-hidden="true"></span>
                 <div class="flow-node" data-node="gateway">
                   <span class="flow-title">Python gateway</span>
-                  <span class="flow-detail">FastAPI · SQLite<br>USB serial 9600</span>
+                  <span class="flow-detail">FastAPI · SQLite<br>USB serial 115200 / 9600</span>
                 </div>
                 <span class="flow-arrow" aria-hidden="true"></span>
                 <div class="flow-node" data-node="dashboard">
@@ -206,7 +206,7 @@
                   <tr><td>Bullet ids on each quoted card sentence</td><td>Built for the English corpus. Ids such as SS-01 are generated from the file. Not clinician-reviewed.</td><td><code>server/care/kb.py</code></td></tr>
                   <tr><td>Bangla action-card text</td><td>Not built. A Bangla request is answered in English, with a note that the translation is not in the corpus.</td><td>—</td></tr>
                   <tr><td>Notifications</td><td>Dry-run only. Off unless <code>NOTIFICATIONS_ENABLED</code> is true. No push, SMS, or Telegram channel.</td><td><code>server/care/notify.py</code></td></tr>
-                  <tr><td>Dual-ESP32 direct-BLE firmware (v2.0) and gateway profile</td><td>Firmware designed, not yet bench-tested; gateway parser tested against the sketch's log lines</td><td><code>firmware/esp32_*_v2</code></td></tr>
+                  <tr><td>Dual-ESP32 direct-BLE firmware (v2.0) and gateway profile</td><td>Both sketches compile on Arduino-ESP32 3.3.11. On 2026-12-15 the baby sketch was flashed and linked to a room unit over BLE, and the gateway read the room unit's live logs. The fall demo, cry path and live telemetry (motion, sound, signal strength) were then seen in the gateway log. The ACK round trip, LEDs and buzzer are not bench-tested yet.</td><td><code>firmware/esp32_*_v2</code></td></tr>
                   <tr><td>Cry-cause classifier (hunger / discomfort / pain) on a real cry corpus</td><td>Planned, not built</td><td><code>docs/specs/ENTERPRISE_AI_PLAN.md</code></td></tr>
                   <tr><td>PostgreSQL + pgvector storage, embedding retrieval in production</td><td>Planned; storage is SQLite, retrieval is lexical</td><td>—</td></tr>
                   <tr><td>Clinical review of the knowledge base, trials with real infants</td><td>Not done</td><td><code>knowledge_base/README.md</code></td></tr>

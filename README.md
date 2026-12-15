@@ -13,7 +13,7 @@
 | **Server AI** | Per-baby baseline and anomaly detection, explainable 0-100 risk score, retrieval over a caregiver knowledge base, guardrailed action cards, model router with fallback. |
 | **Evaluation** | One command compares alternatives for every AI component on golden cases, real sensor recordings and three language models, and the server's defaults are tested to match the result. |
 | **Demo without hardware** | Simulation mode replays real recorded sensor data through the real fall logic. The hosted site runs this way and says so on screen. |
-| **Tests** | 175 Python tests, 12 dashboard contract tests, host-compiled firmware parity checks. |
+| **Tests** | 196 Python tests, 14 dashboard contract tests, host-compiled firmware parity checks. |
 
 ## Try it in one minute
 
@@ -141,11 +141,13 @@ python server/app.py --list-ports
 python server/app.py --port COM4 --baud 9600 --protocol uno-room-v1
 ```
 
-**v2.0: two ESP32 boards, direct BLE** (designed, not yet bench-tested). Sketches in [`firmware/esp32_baby_unit_v2`](firmware/esp32_baby_unit_v2/) and [`firmware/esp32_room_unit_v2`](firmware/esp32_room_unit_v2/); pin maps, electrical rules and the bench checklist in [the master specification](docs/specs/MASTER_SPEC_V2.md).
+**v2.0: two ESP32 boards, direct BLE, no Arduino** (compiled, flashed and linked on real boards; ACK, LEDs and buzzer not yet bench-tested, see [firmware/README.md](firmware/README.md#v20-dual-esp32-direct-ble)). Sketches in [`firmware/esp32_baby_unit_v2`](firmware/esp32_baby_unit_v2/) and [`firmware/esp32_room_unit_v2`](firmware/esp32_room_unit_v2/); pin maps, electrical rules and the bench checklist in [the master specification](docs/specs/MASTER_SPEC_V2.md).
 
 ```bash
 python server/app.py --port COM4 --baud 115200 --protocol esp32-room-v2
 ```
+
+With v2.0 boards the overview shows the monitor status as its main panel, three live cards (Bluetooth signal strength, sound level, motion) each with a scrolling graph of the last 20 seconds, and a one-minute activity chart that plots motion and sound as a share of the level at which the baby unit raises an alert. The numbers and graphs come from the readings the baby unit sends four times a second; a card with no reading says so and its graph stays empty. The page also shows the link heartbeat interval and analyses the event log (link drops, time to acknowledge a fall, sound-alert durations).
 
 ![Wiring and architecture of the dual-ESP32 direct-BLE design](docs/hardware/dual-esp32-ble-wiring.png)
 
@@ -222,12 +224,12 @@ The full, always-current route table is rendered on `/docs` from the running ser
 ## Verification
 
 ```bash
-python -m unittest discover -s server -p "test_*.py"   # 175 tests
-node server/test_receiver_ui.cjs                        # 12 dashboard contract tests
+python -m unittest discover -s server -p "test_*.py"   # 196 tests
+node server/test_receiver_ui.cjs                        # 14 dashboard contract tests
 python -m evals.run_eval --quick --no-write             # fast evaluation smoke run
 ```
 
-What has not been verified: the AI baby-unit sketch has been host-compiled and cross-checked against the Python reference but not flashed from this repository's build environment; the v2.0 sketches have not been compiled against the board core, and their bench checklist is open. Local SQLite databases, logs and the docs admin configuration are git-ignored. Review screenshots before sharing them; room names, port paths and timestamps can identify a session.
+What has not been verified: the AI baby-unit sketch has been host-compiled and cross-checked against the Python reference but not flashed from this repository's build environment; the v2.0 sketches compile on Arduino-ESP32 3.3.11 and the baby unit was flashed and linked to the room unit on 2026-12-15, and the fall demo, cry path and ARM control produced the expected log lines, but the ACK round trip, LEDs and buzzer have not been observed and the thresholds are uncalibrated. The telemetry line adds four BLE writes a second on the baby unit; its effect on fall detection has not been measured. The hosted demo never shows real hardware: the v2.0 firmware has no Wi-Fi, so live data appears only on the local dashboard of the computer the room unit is plugged into. Local SQLite databases, logs and the docs admin configuration are git-ignored. Review screenshots before sharing them; room names, port paths and timestamps can identify a session.
 
 ## Team
 
@@ -236,6 +238,8 @@ Built by Abu Sayed and team for the International AI Builders Congress, HealthSp
 ## Credits and references
 
 The interface is an original implementation informed by public visual references; no licensed templates were imported: [Nara Baby by Everyday Industries](https://everydayindustries.com/casestudy/mobile-app-ui-design-case-study/), the [Untitled UI sales dashboard by Jordan Hughes](https://dribbble.com/shots/21695116-Sales-dashboard-Untitled-UI), and [Catalyst application layouts by Tailwind Labs](https://tailwindcss.com/blog/2024-05-24-catalyst-application-layouts).
+
+The overview layout (status panel, metric cards with area graphs, activity chart, quick actions) follows the "HealthRise Health Tech Dashboard" community file on Figma. It was rebuilt by hand in this codebase; no assets from that file are used.
 
 Icons are from [Lucide](https://lucide.dev) (ISC License, © Lucide Contributors). Manrope is bundled locally under its [SIL Open Font License](dist/assets/OFL-Manrope.txt), so the interface makes no remote font request.
 

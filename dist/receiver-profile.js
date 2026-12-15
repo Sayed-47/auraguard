@@ -1,4 +1,4 @@
-/* Presentation model for the supplied Arduino Uno receiver. No generated data. */
+/* Presentation model for the room receiver (Arduino Uno or ESP32 room unit v2.0). No generated data. */
 'use strict';
 
 const ReceiverProfile = (() => {
@@ -12,7 +12,7 @@ const ReceiverProfile = (() => {
       type: 'snapshot', mode: 'live', protocol: 'uno-room-v1', timestamp: null,
       connection: {serial: false, bluetooth: false, status: 'waiting', last_seen: null, base_last_seen: null, wearable_age_ms: null, port: null},
       receiver: {fresh: false, status: 'waiting', armed: null, fall_active: null, cry_active: null, link_lost: null, muted_until: null, mute_known: false, last_status_at: null, last_line: null, session_started_at: null, counters: {fall_reports: 0, cry_episodes: 0, acknowledgments: 0}},
-      events: [], diagnostics: {last_error: null}
+      events: [], signals: null, diagnostics: {last_error: null}
     };
   }
 
@@ -39,6 +39,7 @@ const ReceiverProfile = (() => {
         counters: {fall_reports: count(r.counters?.fall_reports), cry_episodes: count(r.counters?.cry_episodes), acknowledgments: count(r.counters?.acknowledgments)}
       },
       events: cleanEvents(raw.events),
+      signals: raw.protocol === 'esp32-room-v2' && typeof LiveSignals !== 'undefined' ? LiveSignals.clean(raw.signals) : null,
       diagnostics: {last_error: text(raw.diagnostics?.last_error) || null}
     };
   }

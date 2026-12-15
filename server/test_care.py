@@ -372,9 +372,11 @@ class ApiTests(unittest.TestCase):
         self.addCleanup(self.client.__exit__, None, None, None)
 
     def test_ingest_then_summary(self):
-        self.assertEqual(self.client.post("/api/v1/telemetry", json=PACKET).json(), {"accepted": 1, "duplicates": 0})
-        self.assertEqual(self.client.post("/api/v1/telemetry", json=[PACKET, PACKET]).json(), {"accepted": 0, "duplicates": 2})
-        self.assertEqual(self.client.post("/api/v1/telemetry", json={**PACKET, "metrics": {"audio_p2p_adc": 99999}}).status_code, 422)
+        # The summary looks at the last 24 hours of real time, so the packet must be recent.
+        recent = {**PACKET, "timestamp": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")}
+        self.assertEqual(self.client.post("/api/v1/telemetry", json=recent).json(), {"accepted": 1, "duplicates": 0})
+        self.assertEqual(self.client.post("/api/v1/telemetry", json=[recent, recent]).json(), {"accepted": 0, "duplicates": 2})
+        self.assertEqual(self.client.post("/api/v1/telemetry", json={**recent, "metrics": {"audio_p2p_adc": 99999}}).status_code, 422)
         summary = self.client.post("/api/v1/triage/summary", json={"baby_profile_id": "anon_infant_8842"}).json()
         self.assertEqual(summary["model_id"], DETERMINISTIC_MODEL)
         self.assertTrue(summary["report_id"].startswith("rep-"))

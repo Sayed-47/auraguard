@@ -6,7 +6,7 @@ link-loss and alarm behavior can be tested without any connected hardware.
 
 from __future__ import annotations
 
-from collections import OrderedDict
+from collections import OrderedDict, deque
 from datetime import datetime, timedelta, timezone
 import json
 import math
@@ -46,6 +46,23 @@ ROOM_V2_LINK_LOST = "[LINK] Lost connection to Baby Unit (>5s without message)."
 ROOM_V2_ACK = "[CTRL] ACK pressed -> clearing/muting alarms and sending BLE Notify ACK."
 ROOM_V2_RX = re.compile(r"\[BLE RX\] ([ -~]{1,31})")
 ROOM_V2_INFO = re.compile(r"\[(BLE|WARN)\] [ -~—]{1,160}")
+# Display telemetry sent by the v2 baby unit every 250 ms: T,<g*100>,<mic p2p>,<rssi dBm>.
+# An empty field means the unit had no reading. A room unit that predates this line
+# echoes it as "[WARN] Unknown msg: T,..."; that echo is accepted and ignored.
+ROOM_V2_TELEMETRY = re.compile(r"T,(\d{1,4})?,(\d{1,4})?,(-?\d{1,3})?")
+ROOM_V2_TELEMETRY_ECHO = "[WARN] Unknown msg: T,"
+SIGNAL_WINDOW_SECONDS = 60.0
+SIGNAL_FRESH_MS = 3000
+# Copied from firmware/esp32_baby_unit_v2 (IMPACT_G_THRESH, CRY_P2P_THRESH) so the
+# dashboard can draw the levels the unit itself uses. Display only.
+V2_IMPACT_G_THRESH = 2.6
+V2_CRY_P2P_THRESH = 650
+
+
+def rssi_quality(rssi: int | None) -> str | None:
+    if rssi is None:
+        return None
+    return "excellent" if rssi >= -60 else "good" if rssi >= -70 else "fair" if rssi >= -80 else "weak"
 
 
 class UnsupportedControlError(RuntimeError):
@@ -262,6 +279,8 @@ class Monitor:
         self._receiver_baby_anchor_mono: float | None = None
         self._receiver_baby_age_ms: int | None = None
         self._receiver_timer_reset_mono: float | None = None
+        self.signal_samples: deque[tuple[int, float | None, int | None, int | None]] = deque(maxlen=400)
+        self.heartbeat_times: deque[int] = deque(maxlen=120)
 
     @property
     def event_only(self) -> bool:
@@ -551,7 +570,9 @@ class Monitor:
         now = self.clock.now()
         self.last_base_mono = now_mono
         self.last_base_at = now
-        self.receiver_last_line = line
+        telemetry = ROOM_V2_TELEMETRY.fullmatch(rx.group(1)) if rx else None
+        if not (telemetry or line.startswith(ROOM_V2_TELEMETRY_ECHO)):
+            self.receiver_last_line = line  # four telemetry lines a second would hide the useful ones
         self._receiver_invalidated = False
         self.last_error = None
         self.receiver_mute_known = True  # v2 has no timed mute; ACK mutes per episode
@@ -576,11 +597,15 @@ class Monitor:
             self.event("system", "info", "Monitoring armed" if self.armed else "Monitoring disarmed", "The room unit reported its ARM state.")
         elif rx:
             token = rx.group(1)
-            if token in {"OK", "FALL", "CRY"}:
+            if token in {"OK", "FALL", "CRY"} or telemetry:
                 restored = self.receiver_link_lost is True
                 self._room_baby_message(now_mono, now)
                 if restored:
                     self.event("connection", "info", "Link restored", "The room unit is receiving baby-unit messages again.")
+                if token == "OK":
+                    self.heartbeat_times.append(int(now.timestamp() * 1000))
+                if telemetry:
+                    self._add_signal_sample(now, telemetry)
                 if token == "CRY" and self.receiver_cry_active is not True:
                     self.receiver_cry_active = True
                     self.receiver_counts["cry_episodes"] += 1
@@ -612,6 +637,62 @@ class Monitor:
             self.event("system", "info", "Alarm acknowledged", "Physical ACK cleared the fall alarm, muted the current cry/link-loss episode, and sent ACK to the baby unit.")
         self.tick()
         return True
+
+    def _add_signal_sample(self, now: datetime, telemetry: re.Match) -> None:
+        g100, mic, rssi = (int(value) if value is not None else None for value in telemetry.groups())
+        self.signal_samples.append((
+            int(now.timestamp() * 1000),
+            g100 / 100 if g100 is not None and g100 <= 1600 else None,
+            mic if mic is not None and mic <= 4095 else None,
+            rssi if rssi is not None and -120 <= rssi <= -1 else None,
+        ))
+
+    def signals(self) -> dict[str, Any]:
+        """Rolling window of what the baby unit reported; nothing here is estimated."""
+        now_ms = int(self.clock.now().timestamp() * 1000)
+        start = now_ms - int(SIGNAL_WINDOW_SECONDS * 1000)
+        samples = [list(sample) for sample in self.signal_samples if start <= sample[0] <= now_ms]
+        beats = [stamp for stamp in self.heartbeat_times if start <= stamp <= now_ms]
+        fresh = [sample for sample in samples if sample[0] >= now_ms - SIGNAL_FRESH_MS]
+
+        def latest(index: int):
+            return next((sample[index] for sample in reversed(fresh) if sample[index] is not None), None)
+
+        def column(index: int) -> list:
+            return [sample[index] for sample in samples if sample[index] is not None]
+
+        g_values, mic_values, rssi_values = column(1), column(2), column(3)
+        rssi = latest(3)
+        intervals = [later - earlier for earlier, later in zip(beats, beats[1:])]
+        heartbeat = None
+        if intervals:
+            mean = sum(intervals) / len(intervals)
+            heartbeat = {
+                "expected_ms": 1000,
+                "mean_ms": round(mean),
+                "jitter_ms": round(math.sqrt(sum((value - mean) ** 2 for value in intervals) / len(intervals))),
+                "missed": sum(max(0, round(value / 1000) - 1) for value in intervals),
+            }
+        recent_g = [sample[1] for sample in fresh if sample[1] is not None]
+        level = None
+        if recent_g:
+            movement = max(abs(value - 1.0) for value in recent_g)
+            level = "active" if movement > 0.3 else "gentle" if movement > 0.08 else "still"
+        return {
+            "available": bool(fresh),
+            "server_time_ms": now_ms,
+            "window_ms": int(SIGNAL_WINDOW_SECONDS * 1000),
+            "samples": samples,
+            "heartbeats": beats,
+            "rssi_dbm": rssi,
+            "rssi_avg_dbm": round(sum(rssi_values) / len(rssi_values)) if rssi_values else None,
+            "rssi_min_dbm": min(rssi_values) if rssi_values else None,
+            "rssi_quality": rssi_quality(rssi),
+            "heartbeat": heartbeat,
+            "motion": {"g": latest(1), "peak_g": max(g_values) if g_values else None, "level": level},
+            "sound": {"p2p": latest(2), "peak_p2p": max(mic_values) if mic_values else None},
+            "thresholds": {"impact_g": V2_IMPACT_G_THRESH, "cry_p2p": V2_CRY_P2P_THRESH},
+        }
 
     def _ingest_event_token(self, token: str) -> bool:
         self.tick()
@@ -869,6 +950,7 @@ class Monitor:
                 "session_started_at": iso(self.session_started_at),
             } if self.receiver_mode else None,
             "capabilities": {"numeric_telemetry": not self.event_only, "hardware_controls": self.hardware_controls},
+            "signals": self.signals() if self.room_v2 else None,
             "messages": {
                 "last_token": self.last_token,
                 "last_received_at": iso(self.last_wearable_at) if self.last_wearable_at else None,

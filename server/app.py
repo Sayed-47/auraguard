@@ -55,6 +55,7 @@ PROJECT_FILES = (
     "dist/app.js",
     "dist/i18n.js",
     "dist/receiver-profile.js",
+    "dist/signals.js",
     "dist/favicon.svg",
     "dist/assets/manrope-latin.woff2",
     "dist/assets/OFL-Manrope.txt",
@@ -244,7 +245,10 @@ class SerialTransport:
                 previous_drops = 0
                 delay = 1.0
                 while True:
-                    data = await asyncio.to_thread(client.read, 1024)
+                    # Read what has arrived instead of waiting 0.2 s for a full buffer, so each
+                    # line is timestamped when it was received (the signal traces depend on it).
+                    waiting = getattr(client, "in_waiting", None)
+                    data = await asyncio.to_thread(client.read, 1024 if waiting is None else max(1, min(waiting, 1024)))
                     if data:
                         for line in framing.feed(data):
                             self.monitor.ingest_line(line)
@@ -461,7 +465,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             while True:
                 await asyncio.wait_for(websocket.send_json(with_vision(websocket.app.state.monitor.snapshot())), timeout=5.0)
-                await asyncio.sleep(1.0)
+                await asyncio.sleep(0.5)  # two snapshots a second keep the live signal traces continuous
         except (WebSocketDisconnect, RuntimeError, TimeoutError):
             pass
         finally:

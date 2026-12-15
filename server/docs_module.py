@@ -65,7 +65,7 @@ DOC_LIBRARY = (
 
 TECH_STACK = (
     ("ESP32 baby unit", "On-device feature extraction + softmax inference (C, no TFLite dependency)"),
-    ("Arduino Uno receiver", "Physical ACK / ARM controls, LEDs, buzzer; text-line USB logs at 9600 baud"),
+    ("Room receiver (ESP32 v2.0 or Arduino Uno)", "Physical ACK / ARM controls, LEDs, buzzer; text-line USB logs at 115200 baud (ESP32) or 9600 baud (Uno)"),
     ("Python gateway", "FastAPI + WebSocket, pySerial, Pydantic validation, SQLite persistence"),
     ("Browser dashboard", "Vanilla JS, self-hosted Manrope, no remote requests"),
     ("AI training pipeline", "Pure-stdlib Python: simulator, features, softmax trainer, host C cross-check"),

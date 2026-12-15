@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {spawnSync} = require('node:child_process');
 const path = require('node:path');
+const liveSignals = global.LiveSignals = require('../dist/signals.js');
 const profile = require('../dist/receiver-profile.js');
 
 const script = String.raw`
@@ -44,6 +45,11 @@ clock.advance(7)
 record('link_lost', '!!! LINK LOST - no signal from baby unit !!!')
 monitor.set_serial(False)
 record('usb_lost')
+v2 = Monitor(Store(':memory:'), protocol='esp32-room-v2', clock=clock)
+v2.set_serial(True)
+for line in ('=== BabyBand Room Unit (ESP32 Direct BLE Server) ===', '[STATE] ARMED', '[BLE RX] OK', '[BLE RX] T,102,37,-83'):
+    assert v2.ingest_line(line), line
+result['v2_signals'] = v2.snapshot()
 late = Monitor(Store(':memory:'), protocol='uno-room-v1', clock=clock)
 late.set_serial(True)
 late.ingest_line(normal)
@@ -95,6 +101,21 @@ test('stale snapshots stop displaying current alarm flags even without a socket 
 test('server/browser clock differences do not distort observed mute', () => {
   const raw = profile.normalize(snapshots.ack);
   assert.equal(profile.view(raw,true,1700000000000,1700000002000).muted,13);
+});
+test('signal readings come only from the v2 gateway and unknown values stay unknown', () => {
+  assert.equal(profile.empty().signals,null); assert.equal(profile.normalize(snapshots.normal).signals,null);
+  const signals = profile.normalize(snapshots.v2_signals).signals;
+  assert.deepEqual(signals.samples.map(s => s.slice(1)),[[1.02,37,-83]]);
+  assert.equal(signals.rssi_dbm,-83); assert.equal(signals.rssi_quality,'weak'); assert.equal(signals.heartbeat,null);
+  const tampered = liveSignals.clean({...snapshots.v2_signals.signals,samples:[[1,99,-5,7],'x'],rssi_dbm:12,rssi_quality:'superb'});
+  assert.deepEqual(tampered.samples,[[1,null,null,null]]); assert.equal(tampered.rssi_dbm,null); assert.equal(tampered.rssi_quality,null);
+});
+test('signal buffer appends only newer readings and resets after a gateway restart', () => {
+  assert.deepEqual(liveSignals.merge([1000,2000],[1000,2000,3000]),[1000,2000,3000]);
+  assert.deepEqual(liveSignals.merge([900000,901000],[1000,2000]),[1000,2000]);
+  assert.match(liveSignals.bars('good'),/<svg/); assert.equal(liveSignals.percent('sound',325),null);
+  liveSignals.ingest(liveSignals.clean(snapshots.v2_signals.signals));
+  assert.equal(liveSignals.percent('sound',325),50); assert.equal(liveSignals.percent('motion',1.8),50);
 });
 test('other profiles and non-live streams are rejected', () => {
   assert.throws(() => profile.normalize({...snapshots.normal,mode:'sample'}),/live/);

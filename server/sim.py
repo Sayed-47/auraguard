@@ -12,7 +12,10 @@ What drives it:
   ``data/recordings/`` are replayed sample by sample through a port of the
   baby unit's fall logic and the shipped motion classifier
   (``server/ai/replay.py``). A FALL line is emitted only when that logic
-  decides one, never on a script.
+  decides one, never on a script. The same samples are also reported as the
+  baby unit's ``T`` telemetry lines (peak acceleration four times a second),
+  so the dashboard traces show the recording. No sound level or signal
+  strength is reported, because the recordings contain neither.
 - **Cry episodes** are synthetic audio windows scored by the shipped cry
   classifier; CRY is sent only if the classifier's probability passes the
   firmware threshold.
@@ -80,6 +83,7 @@ class SimulatedTransport:
         self.motion_probs: list[float] | None = None
         self.last_decision: dict | None = None
         self.kind, self.argument = "boot", None
+        self.pending_telemetry: list[str] = []  # T lines for the second just stepped; run() spreads them out
 
     def _line(self, text: str) -> None:
         self.monitor.ingest_line(text)
@@ -99,6 +103,7 @@ class SimulatedTransport:
 
     def step(self) -> None:
         """Advance the simulation by one second of device time."""
+        self.pending_telemetry = []
         if not self.started:
             self.started = True
             self.monitor.port = "simulation"
@@ -117,7 +122,13 @@ class SimulatedTransport:
         link_up = True
         if self.kind == "imu":
             samples = self.recordings[self.argument]
-            for sample in samples[self.second * SAMPLES_PER_SECOND:(self.second + 1) * SAMPLES_PER_SECOND]:
+            second = samples[self.second * SAMPLES_PER_SECOND:(self.second + 1) * SAMPLES_PER_SECOND]
+            quarter = max(1, len(second) // 4)
+            for start in range(0, quarter * 4, quarter):
+                window = [magnitude(sample) for sample in second[start:start + quarter]]
+                if window:  # the firmware reports the sample furthest from 1 g in each 250 ms
+                    self.pending_telemetry.append(f"T,{round(max(window, key=lambda g: abs(g - 1.0)) * 100)},,")
+            for sample in second:
                 self.sample = sample
                 decision = self.engine.feed(sample)
                 if decision is not None:
@@ -152,7 +163,12 @@ class SimulatedTransport:
     async def run(self) -> None:
         while True:
             self.step()
-            await asyncio.sleep(1.0 / self.speed)
+            lines, self.pending_telemetry = self.pending_telemetry, []
+            if not lines:
+                await asyncio.sleep(1.0 / self.speed)
+            for line in lines:
+                self._line(f"[BLE RX] {line}")
+                await asyncio.sleep(1.0 / self.speed / len(lines))
 
     async def send(self, command: dict) -> None:
         raise RuntimeError("Simulation mode has no hardware to control.")

@@ -166,6 +166,13 @@ static void handleLine(const char* line, uint32_t now) {
       cryMuted = false;
     }
     cryActive = true;
+  } else if (line[0] == 'T' && line[1] == ',') {
+    // Display telemetry from the Baby Unit ("T,<g*100>,<mic p2p>,<rssi>").
+    // Logged above for the gateway; it proves the link but drives no alarm.
+    hasEverLinked = true;
+    linkAlive     = true;
+    linkLossMuted = false;
+    lastLinkMsgMs = now;
   } else {
     Serial.print(F("[WARN] Unknown msg: "));
     Serial.println(line);

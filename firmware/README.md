@@ -1,13 +1,42 @@
 # Firmware
 
-## v2.0: dual ESP32, direct BLE (designed, not bench-tested)
+## v2.0: dual ESP32, direct BLE
 
 | Sketch | Board | Role |
 | --- | --- | --- |
 | `esp32_baby_unit_v2/esp32_baby_unit_v2.ino` | ESP32 (NodeMCU-32S) | BLE client; MPU6050 on GPIO 21/22, sound sensor on GPIO 34, BOOT as demo fall button |
 | `esp32_room_unit_v2/esp32_room_unit_v2.ino` | Second ESP32 | BLE server `BabyGuardian-Room` (`FFE0`/`FFE1`); LEDs on GPIO 25/26/27, buzzer on GPIO 32, ACK on GPIO 18, ARM on GPIO 19 |
 
-These are the sketches from section 7 of [the v2.0 master specification](../docs/specs/MASTER_SPEC_V2.md), unchanged; that document holds the pin maps, electrical rules, state machines, wiring and the bench checklist. Target core: Arduino-ESP32 3.3.x. They have **not** been compiled against the board core or flashed here, and every item in the specification's bench checklist is still open.
+These are the sketches from section 7 of [the v2.0 master specification](../docs/specs/MASTER_SPEC_V2.md), unchanged; that document holds the pin maps, electrical rules, state machines, wiring and the bench checklist. Target core: Arduino-ESP32 3.3.x.
+
+**Status (2026-12-15).** Both sketches compile without warnings on Arduino-ESP32 3.3.11. The baby sketch was flashed to a NodeMCU-32S and linked over BLE to a room unit already running the room sketch; the `OK` heartbeat arrived every second and the gateway read the room unit's logs live. **Not yet bench-tested:** the ACK round trip, LEDs and buzzer, I2C fault recovery, battery power, and the detection thresholds. The fall demo, cry path and ARM control were then exercised and their log lines seen; the ACK round trip, LEDs and buzzer are still unobserved. The observations are logged in section 8 of the specification.
+
+**Display telemetry.** Every 250 ms the baby unit also sends `T,<g*100>,<mic p2p>,<rssi dBm>`: the acceleration sample furthest from 1 g and the loudest microphone window since the previous line, and the BLE link RSSI. The dashboard draws its live traces and signal-strength bars from it. It is display data only; the fall and cry decisions do not use it. The room unit accepts the line silently; a room unit flashed before it existed prints `[WARN] Unknown msg` for each one and otherwise works.
+
+### Build and flash
+
+No Arduino Uno and no HC-05 are involved. Each board needs only a USB cable; on Windows install the Silicon Labs CP210x VCP driver first, or the boards show up without a COM port.
+
+```bash
+arduino-cli core install esp32:esp32@3.3.11
+arduino-cli compile --fqbn esp32:esp32:nodemcu-32s firmware/esp32_room_unit_v2
+arduino-cli compile --fqbn esp32:esp32:nodemcu-32s firmware/esp32_baby_unit_v2
+arduino-cli upload  --fqbn esp32:esp32:nodemcu-32s --port COM4 firmware/esp32_room_unit_v2
+arduino-cli upload  --fqbn esp32:esp32:nodemcu-32s --port COM3 firmware/esp32_baby_unit_v2
+```
+
+If the upload stops with `Wrong boot mode detected (0x13)`, hold the board's `BOOT` button while the upload connects, then release it. The boards used here needed this every time. On the baby unit `BOOT` is also the demo fall button, so release it before the sketch starts.
+
+A healthy baby unit prints, at 115200 baud:
+
+```text
+=== BabyBand Baby Unit (ESP32 Direct BLE Client) ===
+[MPU] Initialized at 0x68.
+[BLE] Linked directly to Room ESP32 (0xFFE0 / 0xFFE1).
+[BLE TX] OK
+```
+
+The baby unit needs USB only for power and diagnostics. The dashboard reads the **room** unit's port. The firmware has no Wi-Fi, so the hosted demo cannot show these boards; use the local dashboard.
 
 Flash the room unit first, then the baby unit. Read the room unit's USB logs with:
 

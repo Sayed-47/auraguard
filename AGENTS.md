@@ -9,6 +9,15 @@ python -m evals.run_eval --quick --no-write             # fast eval smoke run (a
 python -m evals.run_eval                                # regenerate the committed report (about 2 min)
 ```
 
+Firmware (needs `arduino-cli` and `esp32:esp32@3.3.11`; the first build takes several minutes):
+
+```bash
+arduino-cli compile --fqbn esp32:esp32:nodemcu-32s firmware/esp32_baby_unit_v2
+arduino-cli compile --fqbn esp32:esp32:nodemcu-32s firmware/esp32_room_unit_v2
+```
+
+Uploading needs someone to hold `BOOT` on the board (auto-reset into download mode fails on the lab's NodeMCU-32S boards). Live hardware check: `python server/app.py --port COM4 --baud 115200 --protocol esp32-room-v2`, then `GET /api/status` should report `connection.bluetooth: true`.
+
 ## Rules of this repository
 
 - Do not state that something is built, measured or hardware-verified unless it is. Planned work is labelled as planned (`docs/CHRONICCARE.md`, "What is not built").
@@ -17,6 +26,10 @@ python -m evals.run_eval                                # regenerate the committ
 - `server/` modules are imported both as `server.x` and with `server/` on `sys.path`; keep the `try: from .x ... except ImportError: from x ...` pattern, and relative imports inside `server/care/`.
 - New files that the project zip must contain go into `PROJECT_FILES` in `server/app.py`.
 - The v2.0 sketches in `firmware/esp32_*_v2/` are copies of section 7 of `docs/specs/MASTER_SPEC_V2.md`; change both together.
+
+## Live signal graphs
+
+`dist/signals.js` draws the dashboard graphs (metric-card sparklines and the activity chart) from the `signals` object in the snapshot (`Monitor.signals()` in `server/state.py`), which is filled only by `[BLE RX] T,...` and `[BLE RX] OK` lines. Never synthesise samples for it: an empty lane is the correct display when a reading is missing. The `T` line format lives in three places that must change together: the baby sketch, section 3.3 of the master specification, and `ROOM_V2_TELEMETRY` in `server/state.py`.
 
 ## Future work
 

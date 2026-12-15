@@ -327,6 +327,8 @@ command path; ACK and ARM stay on the physical buttons.
 | `=== BabyBand Room Unit (ESP32 Direct BLE Server) ===` | Reboot: fall, cry and link-lost flags cleared; armed state unknown until the next `[STATE]` line. |
 | `[STATE] ARMED` / `[STATE] DISARMED` | Armed state. Disarming clears the fall flag, as the firmware does. |
 | `[BLE RX] OK` | Baby heartbeat: link is up; clears link-lost and logs "Link restored" if it was set. |
+| `[BLE RX] T,<g*100>,<mic p2p>,<rssi>` | Baby display telemetry, four times a second: peak acceleration in hundredths of a g, loudest microphone swing (ADC counts) and link RSSI in dBm. Any field may be empty. Counts as a baby message; changes no alarm state. Values outside 0–16 g, 0–4095 or −120 to −1 dBm are kept as unknown. |
+| `[WARN] Unknown msg: T,...` | Echo printed by a room unit flashed before the `T` line existed. Accepted and ignored. |
 | `[BLE RX] CRY` | Baby message. The first one of an episode sets the cry flag and counts one episode. |
 | `[CRY] Cleared (timeout).` | Cry flag cleared. |
 | `[BLE RX] FALL` | Baby message only; the alarm state comes from the next line. |
@@ -339,6 +341,15 @@ command path; ACK and ARM stay on the physical buttons.
 Anything else, including the ESP32 boot ROM banner, is counted as an invalid
 line and ignored.
 
+Snapshots for this protocol carry a `signals` object: the last 60 seconds of
+`[time ms, g, mic, rssi]` samples and `OK` heartbeat times, the latest RSSI
+with a label (`excellent` from −60 dBm, `good` from −70, `fair` from −80,
+otherwise `weak`), the heartbeat interval mean, jitter and missed count, and
+the two firmware alert levels (2.6 g, 650 counts) for drawing. Readings older
+than 3 seconds are not reported as current. The dashboard draws these samples
+and nothing else; `telemetry` and `receiver_last_line` are not affected by
+`T` lines. The WebSocket sends two snapshots a second.
+
 Differences from `uno-room-v1`:
 
 - The v2 sketch prints no periodic status and is silent while the baby unit is
@@ -350,4 +361,7 @@ Differences from `uno-room-v1`:
 - ACK mutes the current cry or link-loss episode on the unit; there is no
   timed mute for the dashboard to count down.
 - This parser was written from the sketch source and is covered by
-  `server/test_room_v2.py`. It has not been run against a physical board.
+  `server/test_room_v2.py`. On 2026-12-15 it read a physical room unit on
+  `COM4`: the `[BLE RX] OK` heartbeat, `[STATE]` lines and a link drop and
+  relink were parsed. `FALL`, `CRY` and `ACK` lines have not been seen from a
+  board yet.

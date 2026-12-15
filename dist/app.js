@@ -6,6 +6,10 @@
    baby (baby unit), radio-receiver (room receiver), audio-waveform (sound),
    triangle-alert (fall), bluetooth-off (link down), bell-off (muted), etc. */
 const paths = {
+  wifi: '<path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/>',
+  mic: '<path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/>',
+  bell: '<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>',
+  chevron: '<path d="m9 18 6-6-6-6"/>',
   home: '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   signal: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
   history: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/>',
@@ -73,12 +77,10 @@ function donut(segments, centerText, size = 78) {
   return `<svg width="${size}" height="${size}" viewBox="0 0 78 78" aria-hidden="true"><circle cx="39" cy="39" r="${radius}" fill="none" stroke="var(--surface-2)" stroke-width="13"/>${arcs}<text x="39" y="44" text-anchor="middle" font-size="15" font-weight="700" fill="currentColor">${centerText}</text></svg>`;
 }
 
-function kpiCards() {
-  return `<div class="kpi-grid"><section class="kpi"><h3>Monitoring</h3><div class="kpi-num" id="metric-armed">—</div><div class="kpi-sub" id="metric-armed-caption">Room receiver</div><svg class="kpi-wave" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 Q 25 10 50 22 T 100 20 T 150 26 T 200 14 V40 H0 Z" fill="var(--accent-soft)"/><path d="M0 30 Q 25 10 50 22 T 100 20 T 150 26 T 200 14" fill="none" stroke="#f2994a" stroke-width="2"/></svg></section><section class="kpi"><h3>Baby link</h3><div class="kpi-num" id="metric-age">—</div><div class="kpi-sub" id="metric-age-caption">Reported signal age</div><svg class="kpi-wave" viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 28 Q 30 34 60 18 T 120 22 T 200 8 V40 H0 Z" fill="var(--green-soft)"/><path d="M0 28 Q 30 34 60 18 T 120 22 T 200 8" fill="none" stroke="var(--green)" stroke-width="2"/></svg></section><section class="kpi"><h3>Alert condition</h3><div class="kpi-donut" id="donut-alerts"></div><div class="kpi-legend" id="legend-alerts"></div></section><section class="kpi"><h3>Events</h3><div class="kpi-donut" id="donut-events"></div><div class="kpi-legend" id="legend-events"></div></section></div>`;
-}
+
 
 function home() {
-  return kpiCards() + `<div class="top-grid">${hero()}${devices()}</div>` + `<section class="card activity-card"><div class="card-head"><h2>Recent activity</h2><a class="text-link" href="#history" data-view="history">View all ${icon('arrow', 14)}</a></div><div id="recent-events"></div></section>`;
+  return `<div class="dash"><div class="dash-main">${hero()}${metricCards()}${chartCard()}<section class="card activity-card"><div class="card-head"><h2>Recent activity</h2><a class="text-link" href="#history" data-view="history">View all ${icon('arrow', 14)}</a></div><div id="recent-events"></div></section></div><aside class="dash-side">${devices()}${sessionCard()}${insights()}${quickActions()}</aside></div>`;
 }
 
 function navLinks() {
@@ -92,15 +94,132 @@ function heading(title, label, action = '') {
   return `<div class="page-heading"><div><div class="eyebrow">${esc(label)}</div><h1>${title}</h1></div><div class="heading-actions">${action || `<span class="date-label">${icon('calendar', 16)}${new Date().toLocaleDateString([], {day:'numeric', month:'long'})}</span><button class="btn" data-action="setup" aria-label="Connection">${icon('link', 16)}<span>Connection</span></button>`}</div></div>`;
 }
 function hero() {
-  return `<section class="monitor-hero alert-waiting" id="hero-card" aria-labelledby="hero-title"><div class="hero-top"><span class="hero-status"><span class="dot"></span><span id="hero-status">Ready to connect</span></span><span class="hero-update" id="hero-stamp">Live monitor</span></div><div class="hero-content"><div class="hero-copy"><h2 id="hero-title" role="status" aria-live="polite">Waiting for receiver.</h2><p id="hero-detail">Connect the room receiver to begin monitoring.</p></div><div class="status-symbol" id="hero-symbol" aria-hidden="true">${icon('link', 42)}</div></div><div class="hero-bottom"><span class="hero-note" id="hero-annotation">No device connected</span><button class="btn btn-dark" id="hero-connect" data-action="setup">${icon('link', 15)}${AG_I18N[preferences.lang].actions.connect}</button><button class="btn btn-dark hidden" id="hero-history" data-view="history">${AG_I18N[preferences.lang].actions.activity} ${icon('arrow', 15)}</button></div></section>`;
+  const words = AG_I18N[preferences.lang].actions;
+  return `<section class="card status-card" aria-labelledby="status-heading"><div class="card-head"><h2 id="status-heading">Monitor status</h2><span class="hero-update" id="hero-stamp">Live monitor</span></div><div class="status-panel alert-waiting" id="hero-card"><span class="status-bell" aria-hidden="true">${icon('bell', 20)}</span><div class="status-who"><div class="status-symbol" id="hero-symbol" aria-hidden="true">${icon('link', 30)}</div><div class="status-copy"><span class="status-state"><span class="dot"></span><span id="hero-status">Ready to connect</span></span><h3 id="hero-title" role="status" aria-live="polite">Waiting for receiver.</h3><p id="hero-detail">Connect the room receiver to begin monitoring.</p></div></div><div class="status-side"><div class="status-facts"><span>${icon('shield', 14)}<b id="fact-armed">—</b></span><span>${icon('clock', 14)}<b id="fact-age">—</b></span><span class="wide">${icon('base', 14)}<b id="hero-annotation">No device connected</b></span></div><div class="status-actions"><button class="btn btn-ghost" id="hero-connect" data-action="setup">${icon('link', 15)}${words.connect}</button><button class="btn btn-ghost hidden" id="hero-history" data-view="settings">${icon('settings', 15)}Connection</button><button class="btn btn-coral" data-view="history">${icon('history', 15)}${words.activity}</button></div></div></div></section>`;
 }
 function devices() {
-  return `<section class="card devices-card"><div class="card-head"><h2>Devices</h2><button class="icon-button" data-view="settings" aria-label="Connection settings">${icon('settings', 17)}</button></div><div class="device-row"><span class="device-icon">${icon('cpu', 24)}</span><div class="device-info"><strong>Baby unit</strong><small>ESP32 · Motion & sound</small></div><span id="baby-pill">${pill('Waiting')}</span></div><div class="device-bridge"><span></span>${icon('bluetooth', 13)}Bluetooth</div><div class="device-row"><span class="device-icon receiver">${icon('base', 24)}</span><div class="device-info"><strong>Room receiver</strong><small>Arduino Uno · USB</small></div><span id="receiver-pill">${pill('Waiting')}</span></div><div class="device-meta"><span>Gateway</span><span id="gateway-label">Not connected</span></div></section>`;
+  return `<section class="card devices-card"><div class="card-head"><div class="tracker-title"><span class="tracker-icon">${icon('cpu', 22)}</span><div><h2>Baby system</h2><small>Two units linked by Bluetooth</small></div></div><button class="icon-button" data-view="settings" aria-label="Connection settings">${icon('settings', 17)}</button></div><div class="device-row"><span class="device-icon">${icon('cpu', 22)}</span><div class="device-info"><strong>Baby unit</strong><small>ESP32 · Motion & sound</small></div><span id="baby-pill">${pill('Waiting')}</span></div><div class="device-bridge"><span></span>${icon('bluetooth', 13)}Bluetooth</div><div class="device-row"><span class="device-icon receiver">${icon('base', 22)}</span><div class="device-info"><strong>Room receiver</strong><small id="receiver-kind">Arduino Uno · USB</small></div><span id="receiver-pill">${pill('Waiting')}</span></div><div class="link-box"><div><span>Link heartbeat</span><strong><i class="beat-dot" id="beat-dot"></i><b id="beat-text">—</b></strong></div><div><span>Signal</span><strong id="bridge-signal">—</strong></div><div><span>Gateway</span><strong id="gateway-label">Not connected</strong></div></div></section>`;
+}
+
+const htmlCache = new WeakMap();
+function setHtml(id, markup) {const element = $(id); if (element && htmlCache.get(element) !== markup) {element.innerHTML = markup; htmlCache.set(element, markup);}}
+function setChip(id, label, tone) {const element = $(id); if (!element) return; setText(id, label); const name = `chip tone-${tone}`; if (element.className !== name) element.className = name;}
+/* Numbers glide to each new reading instead of jumping. */
+const tweens = new Map();
+function tweenText(id, value, digits = 0) {
+  const element = $(id); if (!element) return;
+  if (value === null || value === undefined) {tweens.delete(id); setText(id, '—'); return;}
+  const from = tweens.has(id) ? tweens.get(id).shown : value, item = {shown: from}; let began = null;
+  tweens.set(id, item);
+  if (from === value || matchMedia('(prefers-reduced-motion: reduce)').matches) {item.shown = value; setText(id, value.toFixed(digits)); return;}
+  const step = now => {
+    if (tweens.get(id) !== item || !element.isConnected) return;
+    began ??= now;
+    const progress = Math.min(1, Math.max(0, (now - began) / 450)); item.shown = from + (value - from) * (1 - Math.pow(1 - progress, 3));
+    setText(id, item.shown.toFixed(digits)); if (progress < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+function metric(key, symbol, title, label) {
+  return `<section class="card metric metric-${key}"><div class="metric-head"><span class="metric-icon">${icon(symbol, 26)}</span><h3>${title}</h3></div><div class="metric-value"><strong id="m-${key}">—</strong><span id="m-${key}-unit"></span></div><div class="metric-tags"><span class="chip tone-gray" id="m-${key}-chip">No reading</span><span class="metric-sub" id="m-${key}-sub"></span></div><canvas class="spark" data-spark="${key}" role="img" aria-label="${label} over the last 20 seconds; the current value is shown above"></canvas></section>`;
+}
+function metricCards() {
+  return `<div class="metric-grid">${metric('rssi','wifi','Signal<br>strength','Bluetooth signal strength')}${metric('sound','mic','Sound<br>level','Sound level')}${metric('motion','signal','Motion<br>level','Motion')}</div>`;
+}
+function chartCard() {
+  return `<section class="card chart-card" aria-labelledby="chart-title"><div class="chart-head"><h2 id="chart-title">Live activity</h2><div class="legend"><span class="legend-motion">Motion</span><span class="legend-sound">Sound</span></div><span id="signal-source">${pill('Waiting')}</span></div><p class="chart-sub">Each line is a share of the level at which the baby unit raises an alert · last 60 seconds</p><div class="chart-wrap"><canvas data-chart="activity" role="img" aria-label="Motion and sound over the last minute, as a share of their alert levels"></canvas><div class="chart-empty" id="chart-empty"></div></div><p class="small-note" id="signal-note"></p></section>`;
+}
+function sessionCard() {
+  return `<section class="card session-card"><div class="card-head"><h2>This session</h2><span class="mono subtle" id="session-since">—</span></div><div class="donut-row"><div class="donut-item"><div class="donut" id="donut-alerts"></div><div class="donut-legend" id="legend-alerts"></div></div><div class="donut-item"><div class="donut" id="donut-events"></div><div class="donut-legend" id="legend-events"></div></div></div></section>`;
+}
+function quick(attribute, symbol, title, hint) {
+  return `<button class="quick" ${attribute}><span class="quick-icon">${icon(symbol, 18)}</span><span class="quick-copy"><strong>${title}</strong><small>${hint}</small></span>${icon('chevron', 16)}</button>`;
+}
+function quickActions() {
+  return `<section class="card quick-card"><h2>Quick actions</h2>${quick('data-action="setup"','link','Connection setup','Start or change the local gateway')}${quick('data-view="history"','history','Activity history','Search and filter recorded events')}${quick('data-action="export"','download','Export events','Download this session as CSV')}${quick('data-action="theme"','moon','Night view','Switch between light and dark')}</section>`;
+}
+function insights() {
+  return `<section class="card insights-card" aria-labelledby="insights-title"><div class="card-head"><h2 id="insights-title">Session insights</h2><span class="mono subtle" id="insight-scope">—</span></div><div class="insight-stats"><div><strong id="stat-drops">—</strong><span>Link drops</span></div><div><strong id="stat-ack">—</strong><span>Avg time to ACK</span></div><div><strong id="stat-cry">—</strong><span>Avg sound alert</span></div><div><strong id="stat-beat">—</strong><span>Missed heartbeats · 1 min</span></div></div><ul class="insight-list" id="insight-list"></ul></section>`;
+}
+function span(milliseconds) {
+  const seconds = Math.round(milliseconds / 1000);
+  return seconds < 60 ? `${seconds} s` : seconds < 3600 ? `${Math.floor(seconds / 60)} m ${seconds % 60} s` : `${Math.floor(seconds / 3600)} h ${Math.floor(seconds % 3600 / 60)} m`;
+}
+/* Pairs each alert with what ended it. Works on the stored event log only. */
+function analyse(events) {
+  const result = {falls: 0, cries: 0, drops: 0, disarmedFalls: 0, ackTimes: [], cryTimes: []};
+  let fallAt = null, cryAt = null;
+  for (const e of [...events].sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp))) {
+    const at = Date.parse(e.timestamp);
+    if (e.type === 'fall' && e.severity === 'critical') {result.falls++; fallAt = at;}
+    else if (e.type === 'fall') result.disarmedFalls++;
+    else if (/acknowledg/i.test(e.title)) {if (fallAt !== null) result.ackTimes.push(at - fallAt); fallAt = null;}
+    else if (/disarmed/i.test(e.title)) fallAt = null;
+    else if (e.type === 'cry' && e.severity === 'warning') {result.cries++; cryAt = at;}
+    else if (e.type === 'cry') {if (cryAt !== null) result.cryTimes.push(at - cryAt); cryAt = null;}
+    else if (e.type === 'connection' && e.severity === 'warning' && /lost/i.test(e.title)) result.drops++;
+  }
+  return result;
+}
+const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+function paintInsights(v) {
+  const log = analyse(state.events), s = state.snapshot.signals, notes = [];
+  const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+  if (v.fall === true) notes.push(['red', 'warning', 'A fall alarm is latched. Press ACK on the room unit to clear it.']);
+  if (v.armed === false) notes.push(['amber', 'pause', 'Monitoring is disarmed, so a fall report will not sound the alarm.']);
+  if (log.disarmedFalls) notes.push(['amber', 'warning', `${plural(log.disarmedFalls, 'fall report')} arrived while disarmed and raised no alarm.`]);
+  if (s && s.rssi_dbm !== null && ['weak', 'fair'].includes(s.rssi_quality)) notes.push(['amber', 'wifi', `Bluetooth signal is ${s.rssi_quality} (${s.rssi_dbm} dBm). Moving the two units closer should steady the link.`]);
+  if (log.drops >= 3) notes.push(['amber', 'off', `The link dropped ${log.drops} times in this log.`]);
+  if (s && s.heartbeat && s.heartbeat.missed > 0) notes.push(['amber', 'signal', `${plural(s.heartbeat.missed, 'heartbeat')} missed in the last minute.`]);
+  if (log.ackTimes.length) notes.push(['gray', 'clock', `${plural(log.ackTimes.length, 'fall alarm')} acknowledged, after ${span(average(log.ackTimes))} on average (slowest ${span(Math.max(...log.ackTimes))}).`]);
+  if (log.cryTimes.length) notes.push(['gray', 'mic', `${plural(log.cries, 'sound alert')}; they lasted ${span(average(log.cryTimes))} on average (longest ${span(Math.max(...log.cryTimes))}).`]);
+  if (!notes.length) notes.push(state.events.length ? ['green', 'shield', 'Nothing in this log needs attention.'] : ['gray', 'history', 'Insights appear once the receiver has logged some activity.']);
+  setText('insight-scope', state.events.length ? `${state.events.length} events` : 'No events yet');
+  setText('stat-drops', state.events.length ? log.drops : '—');
+  setText('stat-ack', log.ackTimes.length ? span(average(log.ackTimes)) : '—');
+  setText('stat-cry', log.cryTimes.length ? span(average(log.cryTimes)) : '—');
+  setText('stat-beat', s && s.heartbeat ? s.heartbeat.missed : '—');
+  setHtml('insight-list', notes.map(([tone, symbol, text]) => `<li class="tone-${tone}">${icon(symbol, 15)}<span>${esc(text)}</span></li>`).join(''));
+}
+const title = word => word ? word[0].toUpperCase() + word.slice(1) : '';
+function paintSignals(v) {
+  const d = state.snapshot, s = d.signals, on = !!(s && s.available && v.baby), limits = s ? s.thresholds : {};
+  if ($('insight-list')) paintInsights(v);
+  setText('fact-armed', v.armed === true ? 'Alarms armed' : v.armed === false ? 'Alarms paused' : 'Alarm state unknown');
+  setText('fact-age', v.age === null ? 'No signal yet' : `Signal ${shortAge(v.age)} ago`);
+  setText('session-since', d.receiver.session_started_at ? `since ${timeString(d.receiver.session_started_at)}` : '—');
+  const beat = v.baby && s && s.heartbeat && s.heartbeat.mean_ms > 0 ? s.heartbeat : null;
+  setText('beat-text', beat ? `every ${(beat.mean_ms / 1000).toFixed(2)} s · ±${beat.jitter_ms} ms` : v.baby ? 'measuring…' : '—');
+  const dot = $('beat-dot'), lastBeat = v.baby ? LiveSignals.store.lastBeat : null;
+  if (dot && lastBeat !== state.lastBeat) {state.lastBeat = lastBeat; dot.classList.remove('beat'); if (lastBeat !== null) {void dot.offsetWidth; dot.classList.add('beat');}}
+  setHtml('bridge-signal', on && s.rssi_dbm !== null ? `${LiveSignals.bars(s.rssi_quality)}<span>${s.rssi_dbm} dBm</span>` : '—');
+
+  const rssi = on ? s.rssi_dbm : null, sound = on ? s.sound.p2p : null, motion = on ? s.motion.g : null;
+  tweenText('m-rssi', rssi); setText('m-rssi-unit', 'dBm');
+  setChip('m-rssi-chip', rssi === null ? 'No reading' : title(s.rssi_quality), rssi === null ? 'gray' : ({excellent: 'green', good: 'green', fair: 'amber', weak: 'red'})[s.rssi_quality]);
+  setText('m-rssi-sub', rssi !== null && s.rssi_avg_dbm !== null ? `avg ${s.rssi_avg_dbm} dBm` : '');
+  tweenText('m-sound', sound); setText('m-sound-unit', limits.cry_p2p ? `/ ${limits.cry_p2p} alert` : '');
+  const loud = sound !== null && limits.cry_p2p ? sound / limits.cry_p2p : null;
+  setChip('m-sound-chip', sound === null ? 'No reading' : loud === null ? 'Measured' : loud >= 1 ? 'Loud' : loud >= 0.4 ? 'Raised' : 'Quiet', sound === null ? 'gray' : loud >= 1 ? 'red' : loud >= 0.4 ? 'amber' : 'green');
+  setText('m-sound-sub', sound !== null && s.sound.peak_p2p !== null ? `peak ${s.sound.peak_p2p}` : '');
+  tweenText('m-motion', motion, 2); setText('m-motion-unit', limits.impact_g ? `/ ${limits.impact_g} g alert` : 'g');
+  const impact = motion !== null && limits.impact_g && motion >= limits.impact_g;
+  setChip('m-motion-chip', motion === null ? 'No reading' : impact ? 'Impact' : title(s.motion.level) || 'Measured', motion === null ? 'gray' : impact ? 'red' : s.motion.level === 'active' ? 'amber' : 'green');
+  setText('m-motion-sub', motion !== null && s.motion.peak_g !== null ? `peak ${s.motion.peak_g.toFixed(2)} g` : '');
+
+  if ($('chart-empty')) {
+    setPill('signal-source', state.simulated ? 'Replayed recording' : on ? 'Live' : v.baby ? 'No readings' : 'No signal', state.simulated ? 'amber' : on ? 'green' : 'gray');
+    const waiting = on ? '' : d.protocol !== 'esp32-room-v2' ? 'Live graphs need the ESP32 room unit (gateway protocol esp32-room-v2).'
+      : v.baby ? 'The baby unit is linked but sends no readings. Flash firmware/esp32_baby_unit_v2 to see them.' : 'Waiting for readings from the baby unit.';
+    setText('chart-empty', LiveSignals.store.samples.length ? '' : waiting);
+    setText('signal-note', state.simulated ? 'Replayed recording: motion is recorded sensor data. The recording has no sound level or signal strength.' : LiveSignals.store.samples.length ? waiting : '');
+  }
+  LiveSignals.start();
 }
 
 function specRow(label, id, initial = '—') {return `<div class="spec-row"><span>${label}</span><strong id="${id}">${initial}</strong></div>`;}
 function telemetry() {
-  return heading('Live feed', 'RECEIVER STATUS') + `<div class="section-grid"><section class="card section-card"><div class="card-head"><h2>Receiver state</h2><span id="feed-pill">${pill('Waiting')}</span></div><div class="spec-list">${specRow('Monitoring','feed-armed')}${specRow('Fall alert','feed-fall')}${specRow('Sound alert','feed-cry')}${specRow('Alarm sound','feed-mute')}${specRow('Baby link','feed-baby')}${specRow('Last signal','feed-age')}</div><div class="card-note">ACK and ARM are controlled on the receiver.</div></section><section class="card section-card"><h2>This session</h2><div class="session-counters"><div><strong id="count-fall">—</strong><span>Fall reports</span></div><div><strong id="count-cry">—</strong><span>Sound alerts</span></div><div><strong id="count-ack">—</strong><span>Acknowledgments</span></div></div><div class="spec-list">${specRow('Session started','session-start')}${specRow('Latest status','last-status')}${specRow('Serial port','feed-port')}</div></section></div><section class="card section-card raw-card"><div class="card-head"><h2>Latest receiver message</h2><span class="mono subtle">9600 baud</span></div><pre class="receiver-line" id="receiver-line">Waiting for receiver…</pre><p class="small-note" id="feed-error"></p></section>`;
+  return heading('Live feed', 'RECEIVER STATUS') + `<div class="feed-top">${metricCards()}${chartCard()}</div><div class="section-grid feed-grid"><section class="card section-card"><div class="card-head"><h2>Receiver state</h2><span id="feed-pill">${pill('Waiting')}</span></div><div class="spec-list">${specRow('Monitoring','feed-armed')}${specRow('Fall alert','feed-fall')}${specRow('Sound alert','feed-cry')}${specRow('Alarm sound','feed-mute')}${specRow('Baby link','feed-baby')}${specRow('Last signal','feed-age')}</div><div class="card-note">ACK and ARM are controlled on the receiver.</div></section><section class="card section-card"><h2>This session</h2><div class="session-counters"><div><strong id="count-fall">—</strong><span>Fall reports</span></div><div><strong id="count-cry">—</strong><span>Sound alerts</span></div><div><strong id="count-ack">—</strong><span>Acknowledgments</span></div></div><div class="spec-list">${specRow('Session started','session-start')}${specRow('Latest status','last-status')}${specRow('Serial port','feed-port')}</div></section></div>${insights()}<section class="card section-card raw-card"><div class="card-head"><h2>Latest receiver message</h2><span class="mono subtle" id="feed-baud">9600 baud</span></div><pre class="receiver-line" id="receiver-line">Waiting for receiver…</pre><p class="small-note" id="feed-error"></p></section>`;
 }
 function historyView() {
   return heading('Activity history','RECORDED EVENTS',`<button class="btn" data-action="export">${icon('download',15)}Export CSV</button>`) + `<div class="log-toolbar"><div class="filter-pills" aria-label="Filter events">${[['all','All events'],['fall','Falls'],['cry','Sound'],['connection','Connection'],['system','Receiver']].map(([key,label]) => `<button class="filter-pill ${state.filter === key ? 'active' : ''}" data-filter="${key}" aria-pressed="${state.filter === key}">${label}</button>`).join('')}</div><label class="search-field">${icon('search',16)}<input type="search" id="event-search" value="${esc(state.search)}" placeholder="Search events" aria-label="Search events"></label></div><div id="history-list"></div><div class="history-count" id="history-count"></div>`;
@@ -123,10 +242,10 @@ const heroCopy = status => [...AG_I18N[preferences.lang].hero[status], heroIcons
 function paintHero(v) {
   if (!$('hero-card')) return;
   const copy = heroCopy(v.status), tone = v.status === 'normal' ? 'normal' : v.status === 'fall' ? 'fall' : ['cry','muted','delayed'].includes(v.status) ? 'cry' : 'waiting';
-  $('hero-card').className = `monitor-hero alert-${tone}`;
+  $('hero-card').className = `status-panel alert-${tone}`;
   setText('hero-status',copy[0]); setText('hero-title',copy[1]); setText('hero-detail',copy[2]); setText('hero-stamp',v.fresh ? 'Live receiver' : 'Live monitor');
-  const symbol = $('hero-symbol'); if (symbol.dataset.symbol !== copy[3]) {symbol.dataset.symbol = copy[3]; symbol.innerHTML = icon(copy[3],42);}
-  setText('hero-annotation',v.muted > 0 ? `Room alarm muted · ${v.muted}s` : v.fresh ? `Last status ${timeString(state.snapshot.receiver.last_status_at,true)}` : v.gateway ? 'Local gateway connected' : state.lastError || 'No device connected');
+  const symbol = $('hero-symbol'); if (symbol.dataset.symbol !== copy[3]) {symbol.dataset.symbol = copy[3]; symbol.innerHTML = icon(copy[3],30);}
+  setText('hero-annotation',v.muted > 0 ? `Room alarm muted · ${v.muted}s` : v.fresh ? (state.snapshot.receiver.last_status_at ? `Last status ${timeString(state.snapshot.receiver.last_status_at,true)}` : `Receiver on ${state.snapshot.connection.port || 'USB'}`) : v.gateway ? 'Local gateway connected' : state.lastError || 'No device connected');
   $('hero-connect').classList.toggle('hidden',v.fresh); $('hero-history').classList.toggle('hidden',!v.fresh);
 }
 function recentEvents() {
@@ -158,7 +277,7 @@ function paint() {
   setPill('receiver-pill',receiverLabel,v.fresh ? 'green' : 'gray'); setPill('feed-pill',receiverLabel,v.fresh ? 'green' : 'gray'); setText('gateway-label',v.gateway ? 'Connected' : 'Not connected');
   const hasSession = state.receivedAt > 0;
   setText('metric-armed',armedLabel); setText('metric-armed-caption',v.armed === false ? 'Alarms paused' : 'Room receiver'); if ($('metric-armed')) $('metric-armed').dataset.tone = v.armed === true ? 'green' : '';
-  setText('metric-age',shortAge(v.age)); setText('metric-age-caption','Reported signal age');
+  setText('metric-age',shortAge(v.age)); setText('metric-age-caption',v.baby && d.signals && d.signals.rssi_dbm !== null ? `${d.signals.rssi_dbm} dBm · ${d.signals.rssi_quality} signal` : 'Reported signal age');
   setText('side-receiver-status',receiverLabel); setText('side-receiver-line',r.last_line || '—');
   if ($('donut-alerts')) {
     const counters = r.counters || {}, wander = counters.wander_reports || 0, alertTotal = (counters.fall_reports || 0) + (counters.cry_episodes || 0) + wander;
@@ -176,6 +295,7 @@ function paint() {
   setText('session-start',timeString(r.session_started_at)); setText('last-status',timeString(r.last_status_at,true)); setText('receiver-line',r.last_line || 'Waiting for receiver…');
   const error = state.lastError || d.diagnostics.last_error || ''; setText('feed-error',error); setText('settings-error',error);
   setText('settings-gateway',v.gateway ? 'Connected' : 'Not connected'); setText('settings-receiver',receiverLabel); setText('settings-baby',babyLabel); setText('settings-port',d.connection.port || 'Not connected');
+  const roomV2 = d.protocol === 'esp32-room-v2'; setText('receiver-kind',roomV2 ? 'ESP32 · USB' : 'Arduino Uno · USB'); setText('feed-baud',roomV2 ? '115200 baud' : '9600 baud'); setText('settings-baud',roomV2 ? '115200' : '9600'); paintSignals(v);
   document.querySelectorAll('[data-room]').forEach(element => {element.textContent = preferences.room;});
   const fingerprint = state.events.map(e => `${e.id}:${e.acknowledged}`).join('|') || 'empty';
   if (state.eventsFingerprint !== fingerprint || state.eventsFingerprint === '') {if ($('recent-events')) $('recent-events').innerHTML = recentEvents(); paintHistory(); state.eventsFingerprint = fingerprint || 'empty';}
@@ -199,7 +319,7 @@ function switchLang() {
 }
 function setupDialog() {
   const element = $('dialog');
-  element.innerHTML = `<div class="dialog-head"><div><div class="eyebrow">LOCAL CONNECTION</div><h2 id="dialog-title">Connect your receiver</h2></div><button class="icon-button" data-action="close-dialog" aria-label="Close dialog">${icon('close',18)}</button></div><div class="dialog-body"><ol class="setup-steps"><li><strong>Connect the Arduino Uno by USB.</strong><p>Close Arduino Serial Monitor before starting the gateway.</p></li><li><strong>Start the gateway.</strong><p>Run these commands in the downloaded project folder. Replace COM4 with your Uno’s port.</p><pre class="code-block">python -m pip install -r server/requirements.txt\npython server/app.py --list-ports\npython server/app.py --port COM4 --baud 9600</pre></li><li><strong>Open the local dashboard.</strong><p><a href="http://127.0.0.1:8000" target="_blank" rel="noopener">http://127.0.0.1:8000 ${icon('arrow',12)}</a></p></li></ol><p class="small-note">The supplied firmware works unchanged. Use the local dashboard on the receiver’s computer for live data.</p><div class="dialog-actions"><a class="btn" href="./downloads/auraguard-project.zip" download>${icon('download',14)}Download project</a><button class="btn btn-primary" data-action="close-dialog">Done</button></div></div>`;
+  element.innerHTML = `<div class="dialog-head"><div><div class="eyebrow">LOCAL CONNECTION</div><h2 id="dialog-title">Connect your receiver</h2></div><button class="icon-button" data-action="close-dialog" aria-label="Close dialog">${icon('close',18)}</button></div><div class="dialog-body"><ol class="setup-steps"><li><strong>Connect the room receiver by USB.</strong><p>Close Arduino Serial Monitor before starting the gateway.</p></li><li><strong>Start the gateway.</strong><p>Run these commands in the downloaded project folder. Replace COM4 with the receiver’s port. The first line is for the ESP32 room unit (v2.0), the second for the Arduino Uno receiver.</p><pre class="code-block">python -m pip install -r server/requirements.txt\npython server/app.py --list-ports\npython server/app.py --port COM4 --baud 115200 --protocol esp32-room-v2\npython server/app.py --port COM4 --baud 9600 --protocol uno-room-v1</pre></li><li><strong>Open the local dashboard.</strong><p><a href="http://127.0.0.1:8000" target="_blank" rel="noopener">http://127.0.0.1:8000 ${icon('arrow',12)}</a></p></li></ol><p class="small-note">The supplied firmware works unchanged. Use the local dashboard on the receiver’s computer for live data.</p><div class="dialog-actions"><a class="btn" href="./downloads/auraguard-project.zip" download>${icon('download',14)}Download project</a><button class="btn btn-primary" data-action="close-dialog">Done</button></div></div>`;
   if (!element.open) element.showModal();
 }
 function mergeEvents(previous,current) {const map = new Map(previous.map(e => [e.id,e])); for (const event of current) map.set(event.id,event); return [...map.values()].sort((a,b) => Date.parse(b.timestamp) - Date.parse(a.timestamp)).slice(0,2000);}
@@ -220,7 +340,7 @@ function paintSimulation(sim) {
 }
 function receive(raw,initial = false) {
   paintSimulation(raw && raw.simulation);
-  const fresh = ReceiverProfile.normalize(raw);
+  const fresh = ReceiverProfile.normalize(raw); state.simulated = !!(raw && raw.simulation && raw.simulation.active); LiveSignals.ingest(fresh.signals);
   const sessionChanged = state.snapshot.receiver.session_started_at && state.snapshot.receiver.session_started_at !== fresh.receiver.session_started_at;
   if (sessionChanged) state.events = [];
   const prior = new Set(state.events.map(e => e.id));

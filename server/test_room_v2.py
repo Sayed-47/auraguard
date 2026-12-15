@@ -106,6 +106,50 @@ class RoomV2Tests(unittest.TestCase):
         self.assertEqual(m.invalid_packets, 1)
         self.assertIsNone(m.last_base_mono)
 
+    def test_telemetry_line_fills_the_signal_window(self):
+        m, clock = monitor()
+        boot(m)
+        m.ingest_line("[BLE RX] OK")
+        clock.advance(0.25)
+        self.assertTrue(m.ingest_line("[BLE RX] T,102,37,-58"))
+        # a room unit flashed before the T line existed echoes it; the echo is accepted and ignored
+        self.assertTrue(m.ingest_line("[WARN] Unknown msg: T,102,37,-58"))
+        clock.advance(0.75)
+        m.ingest_line("[BLE RX] OK")
+        signals = m.snapshot()["signals"]
+        self.assertEqual([sample[1:] for sample in signals["samples"]], [[1.02, 37, -58]])
+        self.assertEqual((signals["rssi_dbm"], signals["rssi_quality"]), (-58, "excellent"))
+        self.assertEqual(signals["heartbeat"], {"expected_ms": 1000, "mean_ms": 1000, "jitter_ms": 0, "missed": 0})
+        self.assertEqual(signals["motion"]["level"], "still")
+        self.assertEqual(m.receiver_last_line, "[BLE RX] OK")
+        self.assertEqual(m.invalid_packets, 0)
+
+    def test_telemetry_keeps_empty_and_out_of_range_fields_unknown(self):
+        m, clock = monitor()
+        boot(m)
+        self.assertTrue(m.ingest_line("[BLE RX] T,,,"))
+        clock.advance(0.25)
+        self.assertTrue(m.ingest_line("[BLE RX] T,9999,4096,5"))
+        signals = m.snapshot()["signals"]
+        self.assertEqual([sample[1:] for sample in signals["samples"]], [[None, None, None], [None, None, None]])
+        self.assertIsNone(signals["rssi_dbm"])
+        self.assertIsNone(signals["motion"]["g"])
+        self.assertEqual(m.snapshot()["connection"]["status"], "connected")  # a T line still proves the link
+
+    def test_signal_window_drops_old_readings_and_goes_stale(self):
+        m, clock = monitor()
+        boot(m)
+        m.ingest_line("[BLE RX] T,100,20,-70")
+        clock.advance(4)
+        self.assertFalse(m.snapshot()["signals"]["available"])
+        self.assertIsNone(m.snapshot()["signals"]["rssi_dbm"])
+        clock.advance(60)
+        self.assertEqual(m.snapshot()["signals"]["samples"], [])
+
+    def test_other_protocols_carry_no_signal_window(self):
+        m = Monitor(Store(":memory:"), protocol="uno-room-v1")
+        self.assertIsNone(m.snapshot()["signals"])
+
 
 if __name__ == "__main__":
     unittest.main()
