@@ -1,13 +1,6 @@
 # AuraGuard A6 cry-cause voice model — submission freeze
 
 Frozen 2026-12-25 (Asia/Dhaka) for the ~2026-12-26 08:30 +06 deadline.
-Repo copy (`server/ai/cry_cause/`): code, reports and metrics only — model
-binaries (`classical_model.pkl`, `best_model_v2.pkl`, `best_model.pkl`,
-`clap_audio_quantized.onnx`, CLAP embeddings `.npz`) are **not** committed;
-they live in the local `submission_freeze/` bundle (with SHA256SUMS) and
-should be attached to a GitHub Release or regenerated with
-`train_classical.py` if needed. `predict_classical.py` expects
-`classical_model.pkl` next to it.
 **Non-diagnostic caregiver support only. Not a medical device; do not use to
 diagnose or to decide whether a baby needs care.**
 
@@ -106,3 +99,11 @@ infant; contributor labels; single corpus, no real-room validation;
 minority recall near zero. Treat output as a weak hint for a caregiver,
 never as a diagnosis. Do not quote accuracy without Macro-F1 and the
 majority baseline.
+
+Round 3 (2026-12-25): 143 configs, no real improvement on fresh confirmation seeds; headline CLAP+LDA 15-seed Macro-F1 0.2312 acc 0.7984. See REPORT_round3.md.
+
+Round 4 (2026-12-25, Abu-approved): minority Gaussian-noise augmentation
+frac0.1 in CLAP PCA64 space + LDA (`clap_noise01_lda_model.pkl`) — fresh
+seeds 30-39 Macro-F1 0.2475 acc 0.7608 vs baseline 0.2249/0.7950 paired
++0.0226+/-0.0058; combined ~0.242/0.759. Macro-F1 beats prior headline
+0.2312, accuracy trades off vs 0.7984. See REPORT_round4.md.

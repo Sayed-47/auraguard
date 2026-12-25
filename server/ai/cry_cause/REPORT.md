@@ -121,3 +121,7 @@ Extra checks (same grouped folds): rich-feature RF/ExtraTrees and SVC collapsed 
 - 143 fixed configs (concat embeddings PCA/raw, fixed-weight blends, segment-level/TTA, class-prior/sqrt-prior, inner-CV prior-α/per-class/stacking/calibration), grouped protocol unchanged, primary seeds [42,0,1,2,3] + fresh confirmation seeds [10..19] for top-8 + prior headlines. Details: `round3/REPORT_round3.md`, `round3/metrics_round3.json`.
 - Primary-seed apparent winners (segment LogReg 0.2322, CLAP+inner prior-α 0.2300, CLAP LDA sqrt-prior 0.2252 vs CLAP LDA 0.2184) **did not confirm**: on fresh seeds CLAP LDA scored 0.2375±0.0229/acc 0.7993, above every challenger (best 0.2338). Gains were seed noise/winner's curse.
 - Headline unchanged: CLAP ONNX int8 512f + LDA; 15-seed estimate Macro-F1 0.2312, accuracy 0.7984. No new best-model pkl (nothing improved). Minority recall still near zero (belly_pain 0.0). 95% still not legitimately achievable.
+
+## Round 4 (2026-12-25)
+Minority augmentation wins Macro-F1: CLAP PCA64 + noise0.1 + LDA fresh
+seeds30-39 0.2475/0.7608 vs baseline 0.2249/0.7950. See round4/REPORT_round4.md.
