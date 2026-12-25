@@ -1,0 +1,12 @@
+# AuraGuard cry-cause — classical predictor (predict_classical.py)
+# Tested 2026-12-25 on Python 3.12.3 with numpy 2.5.5, scipy 1.18.1,
+# scikit-learn 1.10.0, onnxruntime 1.32.0.
+# Pickled models were saved with scikit-learn 1.10.0; use a close version.
+numpy>=1.26
+scipy>=1.11
+scikit-learn>=1.3
+joblib>=1.3
+# Only for CLAP embedding extraction (clap_audio_quantized.onnx) and the
+# documented PANNs ensemble path; not needed for predict_classical.py:
+# onnxruntime>=1.16
+# transformers>=4.40

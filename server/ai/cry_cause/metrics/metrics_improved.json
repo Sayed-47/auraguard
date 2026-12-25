@@ -1,0 +1,65 @@
+{
+ "protocol": "5-fold StratifiedGroupKFold by app-instance UUID, zero overlap, OOF; repeated 5 seeds for headline",
+ "baseline_ann": {
+  "macro_f1": 0.2059,
+  "accuracy": 0.737
+ },
+ "majority": {
+  "macro_f1": 0.1821,
+  "accuracy": 0.8359
+ },
+ "classical_rich_logreg": {
+  "seed42_macro_f1": 0.2276,
+  "seed42_accuracy": 0.7659,
+  "repeated5_mean_macro_f1": 0.2067,
+  "nested_selection_macro_f1": 0.2277,
+  "best_seed42_config_380feat_macro_f1": 0.2456,
+  "best_config_repeated5_mean": 0.2206
+ },
+ "panns_cnn14_frozen": {
+  "best_macro_f1": 0.2035,
+  "accuracy": 0.6893,
+  "config": "PCA128+LogReg C1 balanced"
+ },
+ "wavlm_frozen": {
+  "best_macro_f1": 0.1851,
+  "note": "speech-pretrained, poor for cry"
+ },
+ "ast": "attempted, extraction too slow on VM CPU (~32 clips/7min), abandoned",
+ "ensemble_classical_plus_panns_w0.5": {
+  "seed42_macro_f1": 0.2379,
+  "seed42_accuracy": 0.8053,
+  "repeated5_macro_f1": [
+   0.2379,
+   0.2121,
+   0.2056,
+   0.2084,
+   0.2112
+  ],
+  "repeated5_mean_macro_f1": 0.215,
+  "repeated5_accuracy": [
+   0.8053,
+   0.7812,
+   0.7812,
+   0.7527,
+   0.779
+  ],
+  "repeated5_mean_accuracy": 0.7799
+ },
+ "merged_classes_grouped": {
+  "binary_hungry_vs_rest": {
+   "macro_f1": 0.5473,
+   "accuracy": 0.7221
+  },
+  "3class": {
+   "macro_f1": 0.3465,
+   "accuracy": 0.7374
+  }
+ },
+ "leaky_random_split_NOT_COMPARABLE": {
+  "macro_f1": 0.288,
+  "accuracy": 0.7549,
+  "warning": "same install/baby in train+test; even this leaky number is far from 95%"
+ },
+ "verdict_95pct": "Not achievable legitimately: 457 clips, minority 8/16/24/27, grouped split. Even leaky random split acc 75.5%. Majority acc 83.6% with zero minority recall. Any 95% claim would require leakage, test-set tuning, or a different/easier task."
+}

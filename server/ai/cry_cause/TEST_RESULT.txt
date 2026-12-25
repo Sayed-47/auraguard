@@ -1,0 +1,40 @@
+AuraGuard submission_freeze smoke test — 2026-12-25 (Asia/Dhaka)
+Run from inside submission_freeze/ with the workspace venv
+(Python 3.12.3, numpy 2.5.5, scipy 1.18.1, scikit-learn 1.10.0).
+Note: the test clip is from the training corpus, so this verifies the
+artifact runs end-to-end; it is NOT a performance measurement.
+Performance: see README.md / REPORT.md (grouped OOF Macro-F1).
+
+$ cd submission_freeze
+$ ../.venv/bin/python predict_classical.py ../corpus_src/donateacry_corpus_cleaned_and_updated_data/hungry/02c3b725-26e4-4a2c-9336-04ddc58836d9-1430726196216-1.7-m-04-hu.wav
+{
+ "label": "hungry",
+ "probs": {
+  "hungry": 0.9917,
+  "discomfort": 0.0027,
+  "tired": 0.0054,
+  "belly_pain": 0.0001,
+  "burping": 0.0
+ }
+}
+exit=0
+True label (corpus folder): hungry — matches.
+
+$ ../.venv/bin/python predict_ensemble.py ../corpus_src/donateacry_corpus_cleaned_and_updated_data/hungry/02c3b725-26e4-4a2c-9336-04ddc58836d9-1430726196216-1.7-m-04-hu.wav
+{
+ "label": "hungry",
+ "probs_classical_only": {
+  "hungry": 0.9917,
+  "discomfort": 0.0027,
+  "tired": 0.0054,
+  "belly_pain": 0.0001,
+  "burping": 0.0
+ },
+ "ensemble_components_missing": [],
+ "note": "full ensemble needs PANNs ONNX embedding + CNN torch inference; see README_predict.md"
+}
+Note: ensemble_components_missing is [] only because this freeze sits inside
+the workspace where ../cnn14.onnx and ../round2_cnn/model.pt exist. In a
+standalone copy of submission_freeze, cnn14.onnx and model.pt are absent
+(excluded, see README.md) and will be listed as missing; best_model_v2.pkl
+is included. predict_ensemble.py always reports classical-only probs.

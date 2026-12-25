@@ -1,129 +1,108 @@
-# Stage 2 cry-cause classifier (not implemented)
+# AuraGuard A6 cry-cause voice model — submission freeze
 
-This directory is a plan for Roadmap task A6. It contains no code, no weights,
-and no metrics. AuraGuard does not train, serve, or score a cry-cause model.
-The on-device check still only answers whether a sound is a cry.
+Frozen 2026-12-25 (Asia/Dhaka) for the ~2026-12-26 08:30 +06 deadline.
+Repo copy (`server/ai/cry_cause/`): code, reports and metrics only — model
+binaries (`classical_model.pkl`, `best_model_v2.pkl`, `best_model.pkl`,
+`clap_audio_quantized.onnx`, CLAP embeddings `.npz`) are **not** committed;
+they live in the local `submission_freeze/` bundle (with SHA256SUMS) and
+should be attached to a GitHub Release or regenerated with
+`train_classical.py` if needed. `predict_classical.py` expects
+`classical_model.pkl` next to it.
+**Non-diagnostic caregiver support only. Not a medical device; do not use to
+diagnose or to decide whether a baby needs care.**
 
-Nothing in the cited papers or the Kaggle notebook is an AuraGuard result.
-Do not copy their accuracy or F1 figures into the README, the evaluation
-report, or the hackathon form.
+## What this is
 
-## Two stages
+A 5-class infant-cry-cause classifier (hungry / discomfort / tired /
+belly_pain / burping) trained on the Donate-a-Cry cleaned corpus:
+457 clips, 8 kHz (hungry 382, discomfort 27, tired 24, belly_pain 16,
+burping 8), labels contributor-tagged, not clinical. Corpus licence
+ODbL 1.0 / DbCL 1.0 (see REPORT.md); no audio is included in this freeze.
 
-Stage 1 stays where it is. The AI baby sketch (`firmware/esp32_baby_unit_ai`)
-classifies cry versus other sound from 2 kHz bursts. The flashed v2 baby
-sketch (`firmware/esp32_baby_unit_v2`) does not run that classifier; it uses
-its microphone threshold and sends `CRY`. Neither sketch will grow a
-five-class cause model.
+Evaluation protocol (all headline numbers): 5-fold StratifiedGroupKFold
+grouped by the filename app-instance UUID (221 groups, zero group overlap
+asserted per fold), so clips from the same app install never appear in both
+train and test. This is far harder — and more honest — than random clip
+splits used in much published work; numbers are not directly comparable.
 
-Stage 2, when it is built, runs in this directory on the Python server. The
-planned input is 16 kHz audio from a room microphone or a future I2S
-microphone. The output is a non-diagnostic note for `server/care/`. It must
-not set the risk tier or the disclaimer, and it stays out of the risk rules
-until a clinician agrees how a pain label may be used.
+## Honest results (grouped OOF)
 
-## Dataset
+| Model | Macro-F1 | Accuracy | Note |
+|---|---|---|---|
+| Majority (always "hungry") | 0.1821 | 0.8359 | Zero minority recall — accuracy alone is meaningless here (hungry = 83.6%) |
+| Classical 489-d features + balanced LogReg (`classical_model.pkl`, runnable below) | 0.2276 seed42; repeated-5-seed mean 0.207–0.221 by config | 0.7659 seed42 | The shipped runnable artifact |
+| **CLAP ONNX int8 512f + LDA (best single embedding)** | **0.2184 repeated-5-seed** (0.2191 seed42) | **0.7965** (0.7943 seed42) | `clap_audio_quantized.onnx` (33 MB) + `emb_clap_onnx_int8_512f.npz` included; see below |
+| Ensemble classical + PANNs CNN14, 0.5/0.5 (`best_model_v2.pkl`) | 0.2150 repeated-5-seed; 0.2379 seed42 | 0.7799 repeated; 0.8053 seed42 | Needs `cnn14.onnx` (309 MB, excluded — see below) |
+| OOF-tuned 3-way blend classical+PANNs+CNN | 0.268 seed42 | 0.838 | **Optimistic** — weights tuned on OOF; nested selection gave 0.2005. Do not headline. |
+| Round-1 MFCC ANN (`best_model.pkl`) | 0.2059 | 0.7374 | Baseline |
 
-Selected public corpus: Donate a Cry (`donateacry_corpus`). The Kaggle
-listing is
-[Infant cry audio corpus](https://www.kaggle.com/datasets/warcoder/infant-cry-audio-corpus/data).
-The upstream repository is
-[gveres/donateacry-corpus](https://github.com/gveres/donateacry-corpus),
-cleaned folder `donateacry_corpus_cleaned_and_updated_data`.
-The publisher lists 457 `.wav` files in five class folders:
+**95% accuracy is not achievable legitimately** on 457 clips with minority
+classes of 8–27 clips under a grouped split. Even a leaky random split
+(same install in train and test — not comparable, do not quote as a result)
+reaches only 75.5% accuracy. Any 95% claim on this corpus would require
+leakage, test-set tuning, or a different/easier task. Minority-class recall
+is near zero for belly_pain and burping in every model; per-class numbers
+are in REPORT.md / REPORT_round2_emb.md and `metrics/`.
 
-| Class | Files |
-| --- | ---: |
-| hungry | 382 |
-| discomfort | 27 |
-| tired | 24 |
-| belly_pain | 16 |
-| burping | 8 |
-| **Total** | **457** |
-
-Hungry is 382/457 of the clips (83.7% to one decimal place). The cleaned-folder
-note says those WAVs were converted to 8 kHz. This repository has not
-downloaded or recounted them, so those figures are the publisher's, not a
-measurement made here. Labels were entered by the app contributors. They are
-not a clinical review. The database is under the
-[Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/)
-and the contents under the
-[Database Contents License 1.0](https://opendatacommons.org/licenses/dbcl/1.0/).
-
-Each filename encodes
-`<app_instance_uuid>-<timestamp>-<version>-<gender>-<age>-<reason>`.
-The upstream note says the UUID is an app install, not a verified infant id.
-The planned split groups on that UUID with `StratifiedGroupKFold`, so one
-install cannot sit in both a training fold and a test fold. The splitter is
-not written.
-
-An optional table,
-[donateacrycorpusfeaturesdataset](https://www.kaggle.com/datasets/bhoomikavalani/donateacrycorpusfeaturesdataset),
-is only for a quick tabular check. Raw audio remains the training set, so
-augmentation can stay inside the training fold and the features can match a
-later 16 kHz room-mic path. The table is not downloaded.
-
-Do not commit the audio. `data/donateacry_corpus/` is listed in `.gitignore`.
-
-Download locally, then check the five counts before any training:
+## How to run (classical predictor — the runnable path)
 
 ```bash
-git clone --depth 1 https://github.com/gveres/donateacry-corpus.git
-# Copy only donateacry_corpus_cleaned_and_updated_data into data/donateacry_corpus/
-# Leave that directory untracked.
+python -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/python predict_classical.py path/to/clip.wav
+# -> {"label": "hungry", "probs": {"hungry": 0.99, ...}}
 ```
 
-Training has to pick one sample rate. The paper below extracts 13 MFCCs at
-16 kHz, while the cleaned files are described as 8 kHz. The resample is not
-written yet.
+- Input: any .wav; first channel used, resampled to 8 kHz if needed.
+- `predict_classical.py` loads `classical_model.pkl` (scikit-learn pipeline:
+  StandardScaler + balanced LogisticRegression C=10) and extracts the 489-d
+  MFCC/log-mel/spectral features via `improve_classical.py:extract`
+  (numpy/scipy only, no librosa).
+- Verified in this freeze — see `TEST_RESULT.txt` for the exact command and
+  output (a hungry corpus clip classified hungry, p=0.9917; that clip is in
+  the training corpus, so this is a smoke test, not a performance claim).
+- Pickle warning: only load `.pkl` files from sources you trust; these were
+  produced by our own training scripts in this bundle.
 
-## Baselines to build later
+## Other artifacts
 
-Compare these three. Do not treat any published score as ours.
+- `predict_ensemble.py` — documented ensemble entry point. It currently runs
+  the classical model only and explicitly reports missing ensemble
+  components rather than silently faking them. Full ensemble inference
+  (PANNs embedding + CNN) is not wired up; the OOF numbers above come from
+  the evaluation scripts, not from this script.
+- `best_model_v2.pkl` — classical + PANNs ensemble heads (PCA128 + LogReg for
+  the PANNs embedding). Needs `cnn14.onnx` to embed new audio (excluded, below).
+- `best_model.pkl` — round-1 MFCC ANN baseline.
+- `clap_audio_quantized.onnx` (33 MB, <50 MB so included) — Xenova int8 ONNX
+  audio tower of `laion/clap-htsat-unfused`. **No trained LDA head .pkl was
+  saved**, so CLAP inference on new audio is not turnkey from this freeze:
+  `emb_clap_onnx_int8_512f.npz` holds the 457×512 embeddings (X, y, groups,
+  files) the LDA was evaluated on, so the head can be refit from it, and the
+  extraction recipe (48 kHz, center 7 s, truncate mel to 512 frames,
+  `ClapFeatureExtractor` from `laion/clap-htsat-unfused`) is documented in
+  REPORT_round2_emb.md. Needs `onnxruntime` + `transformers`.
+- `train_classical.py` — refits `classical_model.pkl` from the corpus.
+  Set `AURAGUARD_CORPUS` to the
+  `donateacry_corpus_cleaned_and_updated_data` directory first.
+- `metrics/` — all metrics JSONs (round 1, classical, improved/ensemble,
+  round-2 embeddings, ensemble OOF, stacking, round-2 CNN).
+- `REPORT.md`, `REPORT_round2_emb.md`, `README_predict.md` — full reports.
+- `MANIFEST.txt` — file list with sizes. `SHA256SUMS.txt` — checksums
+  (verify with `sha256sum -c SHA256SUMS.txt` from this directory).
 
-1. Tayyip Ozcan and Hafize Gungor (2025), "Baby Cry Classification Using
-   Structure-Tuned Artificial Neural Networks with Data Augmentation and MFCC
-   Features", *Applied Sciences* 15(5), 2648.
-   [doi:10.3390/app15052648](https://doi.org/10.3390/app15052648).
-   Their feature step uses 13 MFCCs with the sample rate set to 16 kHz. The
-   network they describe starts with five hidden layers and grid-searches the
-   architecture, and the output activation is LogSoftmax.
-2. Log-Mel spectrogram plus a 2D-CNN, from the reference notebook
-   <https://www.kaggle.com/code/warcoder/classifying-infant-cry-type/notebook>.
-   Store spectrograms as raw float32 arrays. Before that notebook can be our
-   baseline, our implementation still has to: remove the lossy PNG round-trip,
-   replace the RandomFourierFeatures output mismatch with Softmax, use
-   grouped stratified splits, augment inside the training fold only, and report
-   Macro-F1. None of that code is in this repository.
-3. Mohammed Hammoud, Melaku N. Getahun, Anna Baldycheva, and Andrey Somov
-   (2024), "Machine learning-based infant crying interpretation", *Frontiers
-   in Artificial Intelligence* 7:1337356
-   ([PMC10882089](https://pmc.ncbi.nlm.nih.gov/articles/PMC10882089/)).
-   They extract 20 MFCCs, zero-crossing rate, and RMS, and they compare
-   classical classifiers including Random Forest. The lightweight baseline
-   to implement is Random Forest on 20 MFCCs plus ZCR and RMS. Their clips
-   were resampled to 22050 Hz. That setup is not reproduced here.
+## Excluded large files (not in this freeze)
 
-Stage 1, separately, may later retrain cry-versus-noise with
-[ESC-50](https://github.com/karolpiczak/ESC-50) domestic non-cry clips
-(CC BY-NC 3.0) as negatives and downsampled Donate a Cry clips as positives.
-That retrain is Roadmap A3. It is not downloaded and not trained. Leave
-ESC-50's crying-baby class out of the negative set. `data/esc50/` is
-git-ignored.
+| File | Size | Why / how to get it |
+|---|---|---|
+| `cnn14.onnx` (PANNs CNN14) | 309 MB | Too large for the submission/GitHub bundle. PANNs CNN14 pretrained weights (Qiuqiang Kong et al., `panns-inference` / Zenodo CNN14 checkpoint), exported to ONNX with a `waveform` input (32 kHz, 320000 samples) returning the 2048-d embedding. Re-export from the upstream checkpoint; the exact local export is kept outside this freeze. |
+| `ast_quantized.onnx` | 87 MB | Unused — AST extraction was too slow and abandoned (REPORT_round2_emb.md). Xenova ONNX int8 AST. |
+| `distil-ast/model.safetensors` | 169 MB | distil-AST (`bookbot/distil-ast-audioset`) — worse than CLAP (0.1995), not shipped. |
+| Corpus audio, feature caches, `.venv` | — | No audio redistribution in this bundle; download Donate-a-Cry from its source under ODbL/DbCL. |
 
-## Evaluation rules (not run)
+## Limits
 
-- `StratifiedGroupKFold` across the five classes, grouped by the
-  app-instance UUID in the filename.
-- Audio augmentation only inside the training fold of each split, so an
-  augmented copy cannot sit in the test fold. The optional feature table
-  cannot take that augmentation, which is why raw audio stays primary.
-- Class-weighted loss, because hungry is most of the corpus.
-- Report Macro-F1 and recall for every class. Accuracy alone hides the four
-  small classes.
-- The grouped splitter is not built. The UUID is an install id, not a
-  verified infant id.
-- No result from this protocol exists. `evals/run_eval.py` has no cry-cause
-  suite, and `server/requirements-audio.txt` does not exist yet.
-
-See [Roadmap A6](../../../docs/ROADMAP.md).
+8 burping / 16 belly_pain clips; UUID is an app install, not a verified
+infant; contributor labels; single corpus, no real-room validation;
+minority recall near zero. Treat output as a weak hint for a caregiver,
+never as a diagnosis. Do not quote accuracy without Macro-F1 and the
+majority baseline.

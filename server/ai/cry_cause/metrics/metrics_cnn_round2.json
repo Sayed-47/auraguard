@@ -1,0 +1,139 @@
+{
+  "track": "round2_cnn",
+  "model": "small log-mel CNN (16/32/64 conv3+conv1 blocks, GAP+GMP), segment-level, SpecAugment(2+2 masks)+mixup(a=0.2)+gain/noise/roll, sqrt class-weighted CE, natural sampler, EMA, 1 seed/fold (50 epochs; 2-seed/70-epoch run killed by SIGTERM at fold1, fold0 was 0.1794), segment+TTA(roll -6/0/+6) mean-prob aggregation",
+  "input": "2.048s segments, log-mel 40x64 (win512 hop256 @8kHz); train starts 0-5s step1s (6/clip), test step0.5s (11/clip)",
+  "epochs_per_seed": 50,
+  "seeds_per_fold": 1,
+  "protocol": "5-fold StratifiedGroupKFold seed42 by app-instance UUID (same splits as round1), zero overlap asserted; augmentation/norm/weights train-fold only; fixed config; NOTE v2 config chosen after v1 (sqrt-balanced sampler +sqrt weights) failed OOF 0.0815 and fold-0 diagnostics showed balanced sampling/full-inverse weights collapse the prior - exploratory iteration, OOF not untouched; requires scikit-learn>=1.6 (1.5.2 StratifiedGroupKFold gives different, poorly stratified splits - that run archived as *_sklearn152)",
+  "counts": {
+    "hungry": 382,
+    "discomfort": 27,
+    "tired": 24,
+    "belly_pain": 16,
+    "burping": 8
+  },
+  "groups": 221,
+  "split_proof": [
+    {
+      "fold": 0,
+      "train_clips": 366,
+      "test_clips": 91,
+      "group_overlap": 0,
+      "test_counts": {
+        "hungry": 77,
+        "discomfort": 6,
+        "tired": 5,
+        "belly_pain": 2,
+        "burping": 1
+      }
+    },
+    {
+      "fold": 1,
+      "train_clips": 366,
+      "test_clips": 91,
+      "group_overlap": 0,
+      "test_counts": {
+        "hungry": 76,
+        "discomfort": 5,
+        "tired": 5,
+        "belly_pain": 3,
+        "burping": 2
+      }
+    },
+    {
+      "fold": 2,
+      "train_clips": 366,
+      "test_clips": 91,
+      "group_overlap": 0,
+      "test_counts": {
+        "hungry": 77,
+        "discomfort": 6,
+        "tired": 5,
+        "belly_pain": 1,
+        "burping": 2
+      }
+    },
+    {
+      "fold": 3,
+      "train_clips": 363,
+      "test_clips": 94,
+      "group_overlap": 0,
+      "test_counts": {
+        "hungry": 76,
+        "discomfort": 5,
+        "tired": 4,
+        "belly_pain": 8,
+        "burping": 1
+      }
+    },
+    {
+      "fold": 4,
+      "train_clips": 367,
+      "test_clips": 90,
+      "group_overlap": 0,
+      "test_counts": {
+        "hungry": 76,
+        "discomfort": 5,
+        "tired": 5,
+        "belly_pain": 2,
+        "burping": 2
+      }
+    }
+  ],
+  "fold_macro_f1": [
+    0.18072289156626506,
+    0.17939393939393938,
+    0.18333333333333332,
+    0.17882352941176471,
+    0.18048780487804877
+  ],
+  "oof_macro_f1": 0.18055222088835535,
+  "oof_accuracy": 0.8227571115973742,
+  "per_class_recall": {
+    "hungry": 0.9842931937172775,
+    "discomfort": 0.0,
+    "tired": 0.0,
+    "belly_pain": 0.0,
+    "burping": 0.0
+  },
+  "confusion": [
+    [
+      376,
+      0,
+      1,
+      5,
+      0
+    ],
+    [
+      27,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      24,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      16,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      8,
+      0,
+      0,
+      0,
+      0
+    ]
+  ],
+  "majority_baseline_macro_f1": 0.18212157330154946,
+  "previous_cnn_macro_f1": 0.1649,
+  "runtime_sec": 1190.6
+}

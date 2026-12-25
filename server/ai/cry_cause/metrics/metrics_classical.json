@@ -1,0 +1,4095 @@
+{
+  "protocol": "5-fold StratifiedGroupKFold by uuid, seed42, OOF",
+  "n": 457,
+  "class_counts": {
+    "hungry": 382,
+    "discomfort": 27,
+    "tired": 24,
+    "belly_pain": 16,
+    "burping": 8
+  },
+  "n_groups": 221,
+  "feature_dim": 489,
+  "baseline_ann_macro_f1": 0.2059,
+  "majority_macro_f1": 0.182,
+  "configs": {
+    "majority": {
+      "macro_f1": 0.1821,
+      "accuracy": 0.8359,
+      "per_class_recall": {
+        "hungry": 1.0,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          382,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          27,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_bal": {
+      "macro_f1": 0.2242,
+      "accuracy": 0.7527,
+      "per_class_recall": {
+        "hungry": 0.8874,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          339,
+          20,
+          17,
+          2,
+          4
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          1,
+          2,
+          3,
+          0
+        ],
+        [
+          13,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_bal_k150": {
+      "macro_f1": 0.1869,
+      "accuracy": 0.6718,
+      "per_class_recall": {
+        "hungry": 0.7932,
+        "discomfort": 0.1481,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          303,
+          32,
+          27,
+          8,
+          12
+        ],
+        [
+          20,
+          4,
+          1,
+          2,
+          0
+        ],
+        [
+          21,
+          2,
+          0,
+          0,
+          1
+        ],
+        [
+          10,
+          2,
+          3,
+          0,
+          1
+        ],
+        [
+          6,
+          1,
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_none": {
+      "macro_f1": 0.2219,
+      "accuracy": 0.8031,
+      "per_class_recall": {
+        "hungry": 0.9503,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          363,
+          13,
+          6,
+          0,
+          0
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          19,
+          1,
+          2,
+          2,
+          0
+        ],
+        [
+          15,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          7,
+          1,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_C0.1_bal": {
+      "macro_f1": 0.2201,
+      "accuracy": 0.7396,
+      "per_class_recall": {
+        "hungry": 0.8717,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          333,
+          24,
+          18,
+          3,
+          4
+        ],
+        [
+          22,
+          2,
+          2,
+          1,
+          0
+        ],
+        [
+          18,
+          1,
+          2,
+          3,
+          0
+        ],
+        [
+          13,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_C3_bal": {
+      "macro_f1": 0.2252,
+      "accuracy": 0.7571,
+      "per_class_recall": {
+        "hungry": 0.8927,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          341,
+          20,
+          16,
+          2,
+          3
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          1,
+          2,
+          3,
+          0
+        ],
+        [
+          13,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_C10_bal": {
+      "macro_f1": 0.2276,
+      "accuracy": 0.7659,
+      "per_class_recall": {
+        "hungry": 0.9031,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          345,
+          20,
+          13,
+          2,
+          2
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          1,
+          2,
+          3,
+          0
+        ],
+        [
+          13,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_C30_bal": {
+      "macro_f1": 0.2319,
+      "accuracy": 0.7615,
+      "per_class_recall": {
+        "hungry": 0.8927,
+        "discomfort": 0.1481,
+        "tired": 0.125,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          341,
+          19,
+          15,
+          4,
+          3
+        ],
+        [
+          22,
+          4,
+          1,
+          0,
+          0
+        ],
+        [
+          17,
+          1,
+          3,
+          3,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          0,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_C10_none": {
+      "macro_f1": 0.2085,
+      "accuracy": 0.7856,
+      "per_class_recall": {
+        "hungry": 0.9319,
+        "discomfort": 0.037,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          356,
+          14,
+          9,
+          2,
+          1
+        ],
+        [
+          23,
+          1,
+          1,
+          2,
+          0
+        ],
+        [
+          20,
+          0,
+          2,
+          2,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          0,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "svc_bal": {
+      "macro_f1": 0.1821,
+      "accuracy": 0.8359,
+      "per_class_recall": {
+        "hungry": 1.0,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          382,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          27,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "svc_bal_k150": {
+      "macro_f1": 0.1966,
+      "accuracy": 0.8381,
+      "per_class_recall": {
+        "hungry": 1.0,
+        "discomfort": 0.037,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          382,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          26,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "rf_bal": {
+      "macro_f1": 0.1821,
+      "accuracy": 0.8359,
+      "per_class_recall": {
+        "hungry": 1.0,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          382,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          27,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "et_bal": {
+      "macro_f1": 0.1821,
+      "accuracy": 0.8359,
+      "per_class_recall": {
+        "hungry": 1.0,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          382,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          27,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "histgb_bal": {
+      "macro_f1": 0.182,
+      "accuracy": 0.8315,
+      "per_class_recall": {
+        "hungry": 0.9948,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          380,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          27,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          15,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          7,
+          1,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "mlp_bal": {
+      "macro_f1": 0.2226,
+      "accuracy": 0.7702,
+      "per_class_recall": {
+        "hungry": 0.911,
+        "discomfort": 0.0741,
+        "tired": 0.0417,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          348,
+          13,
+          12,
+          3,
+          6
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          23,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          1,
+          0
+        ],
+        [
+          7,
+          1,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "mlp_none": {
+      "macro_f1": 0.1914,
+      "accuracy": 0.814,
+      "per_class_recall": {
+        "hungry": 0.9712,
+        "discomfort": 0.037,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          371,
+          5,
+          3,
+          1,
+          2
+        ],
+        [
+          26,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          7,
+          1,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "lda_shrink": {
+      "macro_f1": 0.1984,
+      "accuracy": 0.7877,
+      "per_class_recall": {
+        "hungry": 0.9372,
+        "discomfort": 0.037,
+        "tired": 0.0417,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          358,
+          14,
+          7,
+          1,
+          2
+        ],
+        [
+          24,
+          1,
+          2,
+          0,
+          0
+        ],
+        [
+          20,
+          1,
+          1,
+          2,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          0,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_none_sqrtbal_sw": {
+      "macro_f1": 0.2126,
+      "accuracy": 0.7746,
+      "per_class_recall": {
+        "hungry": 0.9162,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          350,
+          17,
+          12,
+          1,
+          2
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          19,
+          1,
+          2,
+          2,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          0,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_none_sw0.75": {
+      "macro_f1": 0.228,
+      "accuracy": 0.7659,
+      "per_class_recall": {
+        "hungry": 0.9031,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          345,
+          20,
+          14,
+          1,
+          2
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          1,
+          2,
+          3,
+          0
+        ],
+        [
+          13,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_none_sw1.25": {
+      "macro_f1": 0.2217,
+      "accuracy": 0.744,
+      "per_class_recall": {
+        "hungry": 0.877,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          335,
+          24,
+          17,
+          2,
+          4
+        ],
+        [
+          22,
+          2,
+          2,
+          1,
+          0
+        ],
+        [
+          18,
+          1,
+          2,
+          3,
+          0
+        ],
+        [
+          13,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_none_sw1.5": {
+      "macro_f1": 0.2162,
+      "accuracy": 0.7287,
+      "per_class_recall": {
+        "hungry": 0.8586,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          328,
+          27,
+          18,
+          5,
+          4
+        ],
+        [
+          22,
+          2,
+          2,
+          1,
+          0
+        ],
+        [
+          17,
+          1,
+          2,
+          4,
+          0
+        ],
+        [
+          13,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_C10_bal_mfcc300": {
+      "macro_f1": 0.2064,
+      "accuracy": 0.7177,
+      "per_class_recall": {
+        "hungry": 0.8455,
+        "discomfort": 0.1111,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          323,
+          27,
+          17,
+          7,
+          8
+        ],
+        [
+          20,
+          3,
+          2,
+          1,
+          1
+        ],
+        [
+          18,
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          15,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          5,
+          1,
+          1,
+          1,
+          0
+        ]
+      ]
+    },
+    "logreg_C10_bal_mfcc_logmel380": {
+      "macro_f1": 0.2456,
+      "accuracy": 0.7221,
+      "per_class_recall": {
+        "hungry": 0.8455,
+        "discomfort": 0.1111,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.125
+      },
+      "confusion": [
+        [
+          323,
+          25,
+          18,
+          9,
+          7
+        ],
+        [
+          22,
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          1,
+          0
+        ],
+        [
+          5,
+          1,
+          1,
+          0,
+          1
+        ]
+      ]
+    },
+    "logreg_C10_bal_no_logmel": {
+      "macro_f1": 0.2271,
+      "accuracy": 0.7659,
+      "per_class_recall": {
+        "hungry": 0.9031,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          345,
+          18,
+          15,
+          2,
+          2
+        ],
+        [
+          22,
+          2,
+          2,
+          1,
+          0
+        ],
+        [
+          17,
+          2,
+          2,
+          3,
+          0
+        ],
+        [
+          13,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_C10_bal_compact": {
+      "macro_f1": 0.1962,
+      "accuracy": 0.7265,
+      "per_class_recall": {
+        "hungry": 0.8613,
+        "discomfort": 0.0741,
+        "tired": 0.0417,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          329,
+          16,
+          16,
+          12,
+          9
+        ],
+        [
+          20,
+          2,
+          3,
+          2,
+          0
+        ],
+        [
+          20,
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          14,
+          1,
+          0,
+          0,
+          1
+        ],
+        [
+          6,
+          1,
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    "aug_noise_sigma0.1": {
+      "macro_f1": 0.2274,
+      "accuracy": 0.7637,
+      "per_class_recall": {
+        "hungry": 0.9005,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          344,
+          20,
+          13,
+          2,
+          3
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          1,
+          2,
+          3,
+          0
+        ],
+        [
+          13,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "aug_noise_sigma0.3": {
+      "macro_f1": 0.2299,
+      "accuracy": 0.7702,
+      "per_class_recall": {
+        "hungry": 0.9084,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          347,
+          20,
+          12,
+          1,
+          2
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          19,
+          0,
+          2,
+          3,
+          0
+        ],
+        [
+          14,
+          0,
+          0,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "aug_smote_": {
+      "macro_f1": 0.2278,
+      "accuracy": 0.7659,
+      "per_class_recall": {
+        "hungry": 0.9031,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          345,
+          18,
+          14,
+          2,
+          3
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          1,
+          2,
+          3,
+          0
+        ],
+        [
+          13,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "aug_noise_sigma0.2_target300": {
+      "macro_f1": 0.2251,
+      "accuracy": 0.7571,
+      "per_class_recall": {
+        "hungry": 0.8927,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          341,
+          21,
+          15,
+          2,
+          3
+        ],
+        [
+          22,
+          2,
+          2,
+          1,
+          0
+        ],
+        [
+          18,
+          1,
+          2,
+          3,
+          0
+        ],
+        [
+          13,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_bal+meta": {
+      "macro_f1": 0.2052,
+      "accuracy": 0.744,
+      "per_class_recall": {
+        "hungry": 0.8796,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          336,
+          27,
+          14,
+          2,
+          3
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          19,
+          1,
+          2,
+          2,
+          0
+        ],
+        [
+          14,
+          1,
+          0,
+          0,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_C10_bal+meta": {
+      "macro_f1": 0.223,
+      "accuracy": 0.7484,
+      "per_class_recall": {
+        "hungry": 0.8822,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          337,
+          24,
+          14,
+          4,
+          3
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          19,
+          1,
+          2,
+          2,
+          0
+        ],
+        [
+          13,
+          1,
+          0,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "et_bal+meta": {
+      "macro_f1": 0.1821,
+      "accuracy": 0.8359,
+      "per_class_recall": {
+        "hungry": 1.0,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          382,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          27,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "meta_only_logreg_bal": {
+      "macro_f1": 0.0981,
+      "accuracy": 0.2254,
+      "per_class_recall": {
+        "hungry": 0.2565,
+        "discomfort": 0.037,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.25
+      },
+      "confusion": [
+        [
+          98,
+          22,
+          64,
+          86,
+          112
+        ],
+        [
+          9,
+          1,
+          3,
+          3,
+          11
+        ],
+        [
+          8,
+          1,
+          2,
+          4,
+          9
+        ],
+        [
+          12,
+          0,
+          3,
+          0,
+          1
+        ],
+        [
+          2,
+          1,
+          3,
+          0,
+          2
+        ]
+      ]
+    },
+    "mlp_bal_seedavg3": {
+      "macro_f1": 0.176,
+      "accuracy": 0.7768,
+      "per_class_recall": {
+        "hungry": 0.9293,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          355,
+          6,
+          10,
+          4,
+          7
+        ],
+        [
+          26,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          23,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          0,
+          1
+        ],
+        [
+          7,
+          1,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "ens_top3_oof": {
+      "macro_f1": 0.209,
+      "accuracy": 0.7593,
+      "per_class_recall": {
+        "hungry": 0.8979,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          343,
+          20,
+          13,
+          4,
+          2
+        ],
+        [
+          22,
+          2,
+          2,
+          1,
+          0
+        ],
+        [
+          19,
+          1,
+          2,
+          2,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          0,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ],
+      "members": [
+        "logreg_C10_bal_mfcc_logmel380",
+        "logreg_C30_bal",
+        "aug_noise_sigma0.3"
+      ]
+    },
+    "ens_top5_oof": {
+      "macro_f1": 0.2278,
+      "accuracy": 0.7659,
+      "per_class_recall": {
+        "hungry": 0.9031,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          345,
+          18,
+          14,
+          2,
+          3
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          1,
+          2,
+          3,
+          0
+        ],
+        [
+          13,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ],
+      "members": [
+        "logreg_C10_bal_mfcc_logmel380",
+        "logreg_C30_bal",
+        "aug_noise_sigma0.3",
+        "logreg_none_sw0.75",
+        "aug_smote_"
+      ]
+    },
+    "ens_diverse": {
+      "macro_f1": 0.1932,
+      "accuracy": 0.8206,
+      "per_class_recall": {
+        "hungry": 0.9791,
+        "discomfort": 0.037,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          374,
+          3,
+          4,
+          0,
+          1
+        ],
+        [
+          26,
+          1,
+          0,
+          0,
+          0
+        ],
+        [
+          23,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          7,
+          1,
+          0,
+          0,
+          0
+        ]
+      ],
+      "members": [
+        "et_bal",
+        "svc_bal",
+        "logreg_bal",
+        "mlp_bal"
+      ]
+    },
+    "ens_et_svc_logreg": {
+      "macro_f1": 0.1818,
+      "accuracy": 0.8315,
+      "per_class_recall": {
+        "hungry": 0.9948,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          380,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          27,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          23,
+          0,
+          0,
+          1,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "members": [
+        "et_bal",
+        "svc_bal",
+        "logreg_bal"
+      ]
+    },
+    "ens_et_svc": {
+      "macro_f1": 0.1821,
+      "accuracy": 0.8359,
+      "per_class_recall": {
+        "hungry": 1.0,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          382,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          27,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "members": [
+        "et_bal",
+        "svc_bal"
+      ]
+    },
+    "ens_top5_geomean": {
+      "macro_f1": 0.234,
+      "accuracy": 0.7834,
+      "per_class_recall": {
+        "hungry": 0.9241,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          353,
+          15,
+          11,
+          1,
+          2
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          19,
+          1,
+          2,
+          2,
+          0
+        ],
+        [
+          13,
+          0,
+          1,
+          1,
+          1
+        ],
+        [
+          6,
+          2,
+          0,
+          0,
+          0
+        ]
+      ],
+      "members": [
+        "logreg_C10_bal",
+        "logreg_bal",
+        "mlp_bal",
+        "logreg_none",
+        "logreg_C0.1_bal"
+      ]
+    },
+    "seg2s_et_bal": {
+      "macro_f1": 0.1821,
+      "accuracy": 0.8359,
+      "per_class_recall": {
+        "hungry": 1.0,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          382,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          27,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "seg2s_logreg_bal": {
+      "macro_f1": 0.2122,
+      "accuracy": 0.7724,
+      "per_class_recall": {
+        "hungry": 0.9136,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          349,
+          12,
+          16,
+          4,
+          1
+        ],
+        [
+          24,
+          2,
+          1,
+          0,
+          0
+        ],
+        [
+          22,
+          0,
+          2,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          7,
+          0,
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    "seg2s_svc_bal": {
+      "macro_f1": 0.1816,
+      "accuracy": 0.8315,
+      "per_class_recall": {
+        "hungry": 0.9948,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          380,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          27,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "ens_seg+clip": {
+      "macro_f1": 0.2179,
+      "accuracy": 0.7921,
+      "per_class_recall": {
+        "hungry": 0.9372,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          358,
+          13,
+          10,
+          0,
+          1
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          21,
+          0,
+          2,
+          1,
+          0
+        ],
+        [
+          15,
+          0,
+          0,
+          0,
+          1
+        ],
+        [
+          7,
+          1,
+          0,
+          0,
+          0
+        ]
+      ],
+      "members": [
+        "seg2s_logreg_bal",
+        "ens_top5_oof"
+      ]
+    },
+    "ens_seg_top2": {
+      "macro_f1": 0.1816,
+      "accuracy": 0.8315,
+      "per_class_recall": {
+        "hungry": 0.9948,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          380,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          27,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "members": [
+        "seg2s_logreg_bal",
+        "seg2s_et_bal"
+      ]
+    },
+    "logreg_bal_380": {
+      "macro_f1": 0.2049,
+      "accuracy": 0.7133,
+      "per_class_recall": {
+        "hungry": 0.8403,
+        "discomfort": 0.1111,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          321,
+          27,
+          19,
+          9,
+          6
+        ],
+        [
+          22,
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          15,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          5,
+          1,
+          1,
+          1,
+          0
+        ]
+      ]
+    },
+    "logreg_C3_bal_380": {
+      "macro_f1": 0.2188,
+      "accuracy": 0.7155,
+      "per_class_recall": {
+        "hungry": 0.8403,
+        "discomfort": 0.1111,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          321,
+          26,
+          18,
+          10,
+          7
+        ],
+        [
+          22,
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          1,
+          0
+        ],
+        [
+          5,
+          1,
+          1,
+          1,
+          0
+        ]
+      ]
+    },
+    "logreg_C10_bal_380": {
+      "macro_f1": 0.2456,
+      "accuracy": 0.7221,
+      "per_class_recall": {
+        "hungry": 0.8455,
+        "discomfort": 0.1111,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.125
+      },
+      "confusion": [
+        [
+          323,
+          25,
+          18,
+          9,
+          7
+        ],
+        [
+          22,
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          1,
+          0
+        ],
+        [
+          5,
+          1,
+          1,
+          0,
+          1
+        ]
+      ]
+    },
+    "logreg_C30_bal_380": {
+      "macro_f1": 0.2003,
+      "accuracy": 0.7177,
+      "per_class_recall": {
+        "hungry": 0.8482,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          324,
+          24,
+          18,
+          8,
+          8
+        ],
+        [
+          22,
+          2,
+          1,
+          1,
+          1
+        ],
+        [
+          18,
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          15,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          6,
+          1,
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_C100_bal_380": {
+      "macro_f1": 0.2054,
+      "accuracy": 0.7177,
+      "per_class_recall": {
+        "hungry": 0.8455,
+        "discomfort": 0.0741,
+        "tired": 0.125,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          323,
+          32,
+          19,
+          6,
+          2
+        ],
+        [
+          22,
+          2,
+          2,
+          0,
+          1
+        ],
+        [
+          17,
+          2,
+          3,
+          2,
+          0
+        ],
+        [
+          15,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          5,
+          2,
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    "mlp_bal_380": {
+      "macro_f1": 0.2128,
+      "accuracy": 0.7768,
+      "per_class_recall": {
+        "hungry": 0.9215,
+        "discomfort": 0.037,
+        "tired": 0.0417,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          352,
+          12,
+          10,
+          5,
+          3
+        ],
+        [
+          24,
+          1,
+          1,
+          0,
+          1
+        ],
+        [
+          19,
+          1,
+          1,
+          3,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          1,
+          0
+        ],
+        [
+          7,
+          1,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "svc_bal_k150_380": {
+      "macro_f1": 0.1821,
+      "accuracy": 0.8359,
+      "per_class_recall": {
+        "hungry": 1.0,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          382,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          27,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "et_bal_380": {
+      "macro_f1": 0.1821,
+      "accuracy": 0.8359,
+      "per_class_recall": {
+        "hungry": 1.0,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          382,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          27,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "lda_shrink_380": {
+      "macro_f1": 0.2036,
+      "accuracy": 0.7593,
+      "per_class_recall": {
+        "hungry": 0.9005,
+        "discomfort": 0.037,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          344,
+          19,
+          10,
+          5,
+          4
+        ],
+        [
+          25,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          18,
+          1,
+          2,
+          3,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          0,
+          1
+        ],
+        [
+          6,
+          1,
+          0,
+          1,
+          0
+        ]
+      ]
+    },
+    "logreg_none_sw0.75_380": {
+      "macro_f1": 0.2075,
+      "accuracy": 0.7243,
+      "per_class_recall": {
+        "hungry": 0.8534,
+        "discomfort": 0.1111,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          326,
+          26,
+          17,
+          8,
+          5
+        ],
+        [
+          22,
+          3,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          15,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          5,
+          1,
+          1,
+          1,
+          0
+        ]
+      ]
+    },
+    "logreg_C10_bal_logmel80": {
+      "macro_f1": 0.1741,
+      "accuracy": 0.442,
+      "per_class_recall": {
+        "hungry": 0.5079,
+        "discomfort": 0.1111,
+        "tired": 0.0417,
+        "belly_pain": 0.125,
+        "burping": 0.25
+      },
+      "confusion": [
+        [
+          194,
+          66,
+          56,
+          36,
+          30
+        ],
+        [
+          18,
+          3,
+          3,
+          2,
+          1
+        ],
+        [
+          13,
+          5,
+          1,
+          4,
+          1
+        ],
+        [
+          6,
+          1,
+          7,
+          2,
+          0
+        ],
+        [
+          4,
+          2,
+          0,
+          0,
+          2
+        ]
+      ]
+    },
+    "logreg_C10_bal_mfcc_meanstd_logmel": {
+      "macro_f1": 0.1959,
+      "accuracy": 0.6477,
+      "per_class_recall": {
+        "hungry": 0.7592,
+        "discomfort": 0.0741,
+        "tired": 0.1667,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          290,
+          33,
+          34,
+          16,
+          9
+        ],
+        [
+          21,
+          2,
+          1,
+          2,
+          1
+        ],
+        [
+          17,
+          1,
+          4,
+          1,
+          1
+        ],
+        [
+          13,
+          0,
+          2,
+          0,
+          1
+        ],
+        [
+          5,
+          2,
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    "logreg_C10_bal_380+band": {
+      "macro_f1": 0.2339,
+      "accuracy": 0.7309,
+      "per_class_recall": {
+        "hungry": 0.8613,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.125
+      },
+      "confusion": [
+        [
+          329,
+          26,
+          14,
+          9,
+          4
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          19,
+          1,
+          2,
+          2,
+          0
+        ],
+        [
+          15,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          6,
+          1,
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    "logreg_C10_bal_380+pitch": {
+      "macro_f1": 0.2458,
+      "accuracy": 0.7265,
+      "per_class_recall": {
+        "hungry": 0.8534,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.125
+      },
+      "confusion": [
+        [
+          326,
+          27,
+          17,
+          8,
+          4
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          1,
+          0
+        ],
+        [
+          5,
+          1,
+          1,
+          0,
+          1
+        ]
+      ]
+    },
+    "logreg_C10_bal_380+chroma": {
+      "macro_f1": 0.2483,
+      "accuracy": 0.7265,
+      "per_class_recall": {
+        "hungry": 0.8534,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.125
+      },
+      "confusion": [
+        [
+          326,
+          27,
+          18,
+          8,
+          3
+        ],
+        [
+          24,
+          2,
+          0,
+          1,
+          0
+        ],
+        [
+          18,
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          13,
+          1,
+          1,
+          1,
+          0
+        ],
+        [
+          7,
+          0,
+          0,
+          0,
+          1
+        ]
+      ]
+    },
+    "logreg_C10_bal_380+energy": {
+      "macro_f1": 0.2203,
+      "accuracy": 0.7418,
+      "per_class_recall": {
+        "hungry": 0.8743,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          334,
+          25,
+          16,
+          4,
+          3
+        ],
+        [
+          22,
+          2,
+          2,
+          1,
+          0
+        ],
+        [
+          19,
+          1,
+          2,
+          2,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          1,
+          0
+        ],
+        [
+          6,
+          1,
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    "aug_noise_sigma0.3_380": {
+      "macro_f1": 0.2029,
+      "accuracy": 0.7265,
+      "per_class_recall": {
+        "hungry": 0.8586,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          328,
+          23,
+          15,
+          11,
+          5
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          15,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          5,
+          1,
+          1,
+          1,
+          0
+        ]
+      ]
+    },
+    "ens380_logreg10_logreg30_mlp": {
+      "macro_f1": 0.2158,
+      "accuracy": 0.7287,
+      "per_class_recall": {
+        "hungry": 0.8586,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0625,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          328,
+          24,
+          18,
+          8,
+          4
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          14,
+          0,
+          1,
+          1,
+          0
+        ],
+        [
+          6,
+          1,
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    "ens380_logreg_only": {
+      "macro_f1": 0.2066,
+      "accuracy": 0.7177,
+      "per_class_recall": {
+        "hungry": 0.8455,
+        "discomfort": 0.1111,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          323,
+          26,
+          17,
+          9,
+          7
+        ],
+        [
+          21,
+          3,
+          1,
+          1,
+          1
+        ],
+        [
+          18,
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          15,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          6,
+          1,
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    "seg2s_logreg_bal_380": {
+      "macro_f1": 0.1895,
+      "accuracy": 0.7462,
+      "per_class_recall": {
+        "hungry": 0.8874,
+        "discomfort": 0.037,
+        "tired": 0.0417,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          339,
+          17,
+          18,
+          6,
+          2
+        ],
+        [
+          25,
+          1,
+          1,
+          0,
+          0
+        ],
+        [
+          22,
+          0,
+          1,
+          1,
+          0
+        ],
+        [
+          14,
+          2,
+          0,
+          0,
+          0
+        ],
+        [
+          6,
+          0,
+          1,
+          1,
+          0
+        ]
+      ]
+    },
+    "ens_seg380+clip380": {
+      "macro_f1": 0.2064,
+      "accuracy": 0.7462,
+      "per_class_recall": {
+        "hungry": 0.8822,
+        "discomfort": 0.0741,
+        "tired": 0.0833,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          337,
+          20,
+          15,
+          7,
+          3
+        ],
+        [
+          23,
+          2,
+          1,
+          1,
+          0
+        ],
+        [
+          18,
+          2,
+          2,
+          2,
+          0
+        ],
+        [
+          15,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          5,
+          1,
+          1,
+          1,
+          0
+        ]
+      ]
+    }
+  },
+  "oof_tuned_OPTIMISTIC": {
+    "base": "logreg_C10_bal_mfcc_logmel380",
+    "weights": [
+      1.0,
+      0.7408182206817179,
+      0.11080315836233387,
+      1.0,
+      1.0
+    ],
+    "macro_f1": 0.2506,
+    "accuracy": 0.7374,
+    "per_class_recall": {
+      "hungry": 0.8639,
+      "discomfort": 0.1111,
+      "tired": 0.0833,
+      "belly_pain": 0.0625,
+      "burping": 0.125
+    },
+    "confusion": [
+      [
+        330,
+        26,
+        8,
+        10,
+        8
+      ],
+      [
+        22,
+        3,
+        1,
+        1,
+        0
+      ],
+      [
+        18,
+        2,
+        2,
+        2,
+        0
+      ],
+      [
+        15,
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        5,
+        1,
+        0,
+        1,
+        1
+      ]
+    ]
+  },
+  "nested_model_selection": {
+    "macro_f1": 0.2277,
+    "accuracy": 0.7615,
+    "per_class_recall": {
+      "hungry": 0.8979,
+      "discomfort": 0.0741,
+      "tired": 0.0833,
+      "belly_pain": 0.0625,
+      "burping": 0.0
+    },
+    "confusion": [
+      [
+        343,
+        21,
+        14,
+        1,
+        3
+      ],
+      [
+        23,
+        2,
+        1,
+        1,
+        0
+      ],
+      [
+        19,
+        1,
+        2,
+        2,
+        0
+      ],
+      [
+        13,
+        0,
+        1,
+        1,
+        1
+      ],
+      [
+        6,
+        2,
+        0,
+        0,
+        0
+      ]
+    ],
+    "chosen_per_fold": [
+      "logreg_C10_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal",
+      "logreg_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal"
+    ]
+  },
+  "nested_model_selection+prior_tuning": {
+    "macro_f1": 0.2202,
+    "accuracy": 0.7987,
+    "per_class_recall": {
+      "hungry": 0.945,
+      "discomfort": 0.0741,
+      "tired": 0.0833,
+      "belly_pain": 0.0,
+      "burping": 0.0
+    },
+    "confusion": [
+      [
+        361,
+        10,
+        9,
+        0,
+        2
+      ],
+      [
+        23,
+        2,
+        1,
+        1,
+        0
+      ],
+      [
+        20,
+        1,
+        2,
+        1,
+        0
+      ],
+      [
+        16,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        7,
+        1,
+        0,
+        0,
+        0
+      ]
+    ],
+    "chosen_per_fold": [
+      "logreg_C10_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal",
+      "logreg_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal"
+    ],
+    "fold_weights": [
+      [
+        0.5488116360940264,
+        0.11080315836233387,
+        1.0,
+        0.36787944117144233,
+        0.11080315836233387
+      ],
+      [
+        3.0041660239464334,
+        0.27253179303401254,
+        1.0,
+        1.0,
+        0.11080315836233387
+      ],
+      [
+        1.349858807576003,
+        3.320116922736548,
+        6.049647464412945,
+        0.20189651799465538,
+        0.11080315836233387
+      ],
+      [
+        1.1051709180756477,
+        0.6703200460356392,
+        0.33287108369807955,
+        0.33287108369807955,
+        1.0
+      ],
+      [
+        3.6692966676192436,
+        0.9048374180359595,
+        1.0,
+        1.0,
+        0.14956861922263504
+      ]
+    ]
+  },
+  "nested_fixed_ens5": {
+    "macro_f1": 0.2313,
+    "accuracy": 0.7746,
+    "per_class_recall": {
+      "hungry": 0.9136,
+      "discomfort": 0.0741,
+      "tired": 0.0833,
+      "belly_pain": 0.0625,
+      "burping": 0.0
+    },
+    "confusion": [
+      [
+        349,
+        18,
+        12,
+        1,
+        2
+      ],
+      [
+        23,
+        2,
+        1,
+        1,
+        0
+      ],
+      [
+        19,
+        1,
+        2,
+        2,
+        0
+      ],
+      [
+        13,
+        0,
+        1,
+        1,
+        1
+      ],
+      [
+        6,
+        2,
+        0,
+        0,
+        0
+      ]
+    ],
+    "chosen_per_fold": [
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal"
+    ]
+  },
+  "nested_fixed_ens5+prior_tuning": {
+    "macro_f1": 0.2028,
+    "accuracy": 0.7746,
+    "per_class_recall": {
+      "hungry": 0.9188,
+      "discomfort": 0.0741,
+      "tired": 0.0417,
+      "belly_pain": 0.0,
+      "burping": 0.0
+    },
+    "confusion": [
+      [
+        351,
+        16,
+        13,
+        0,
+        2
+      ],
+      [
+        23,
+        2,
+        1,
+        1,
+        0
+      ],
+      [
+        21,
+        1,
+        1,
+        1,
+        0
+      ],
+      [
+        16,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        7,
+        1,
+        0,
+        0,
+        0
+      ]
+    ],
+    "chosen_per_fold": [
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal"
+    ],
+    "fold_weights": [
+      [
+        3.0041660239464334,
+        0.7408182206817179,
+        0.33287108369807955,
+        4.0551999668446745,
+        2.225540928492467
+      ],
+      [
+        3.0041660239464334,
+        0.27253179303401254,
+        1.0,
+        1.0,
+        0.11080315836233387
+      ],
+      [
+        0.6703200460356392,
+        1.822118800390509,
+        5.473947391727201,
+        0.1826835240527346,
+        0.1224564282529819
+      ],
+      [
+        0.7408182206817179,
+        3.0041660239464334,
+        0.44932896411722156,
+        1.0,
+        1.0
+      ],
+      [
+        3.6692966676192436,
+        0.9048374180359595,
+        1.0,
+        1.0,
+        0.14956861922263504
+      ]
+    ]
+  },
+  "nested_fixed_ens5+meta": {
+    "macro_f1": 0.201,
+    "accuracy": 0.7659,
+    "per_class_recall": {
+      "hungry": 0.9084,
+      "discomfort": 0.0741,
+      "tired": 0.0417,
+      "belly_pain": 0.0,
+      "burping": 0.0
+    },
+    "confusion": [
+      [
+        347,
+        19,
+        13,
+        1,
+        2
+      ],
+      [
+        23,
+        2,
+        1,
+        1,
+        0
+      ],
+      [
+        20,
+        1,
+        1,
+        2,
+        0
+      ],
+      [
+        15,
+        0,
+        0,
+        0,
+        1
+      ],
+      [
+        6,
+        2,
+        0,
+        0,
+        0
+      ]
+    ],
+    "chosen_per_fold": [
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal"
+    ]
+  },
+  "nested_fixed_ens5+prior_tuning+meta": {
+    "macro_f1": 0.2,
+    "accuracy": 0.7593,
+    "per_class_recall": {
+      "hungry": 0.9005,
+      "discomfort": 0.0741,
+      "tired": 0.0417,
+      "belly_pain": 0.0,
+      "burping": 0.0
+    },
+    "confusion": [
+      [
+        344,
+        23,
+        8,
+        5,
+        2
+      ],
+      [
+        23,
+        2,
+        1,
+        1,
+        0
+      ],
+      [
+        21,
+        1,
+        1,
+        1,
+        0
+      ],
+      [
+        15,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        6,
+        2,
+        0,
+        0,
+        0
+      ]
+    ],
+    "chosen_per_fold": [
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal",
+      "logreg_C10_bal+logreg_bal+mlp_bal+logreg_none+logreg_C0.1_bal"
+    ],
+    "fold_weights": [
+      [
+        1.349858807576003,
+        2.4596031111569494,
+        1.0,
+        4.953032424395115,
+        2.718281828459045
+      ],
+      [
+        7.38905609893065,
+        0.6703200460356392,
+        9.025013499434122,
+        2.4596031111569494,
+        1.0
+      ],
+      [
+        1.822118800390509,
+        7.38905609893065,
+        1.0,
+        0.6703200460356392,
+        0.11080315836233387
+      ],
+      [
+        0.27253179303401254,
+        1.4918246976412701,
+        0.11080315836233387,
+        0.11080315836233387,
+        0.7408182206817179
+      ],
+      [
+        4.0551999668446745,
+        1.0,
+        1.0,
+        1.0,
+        0.11080315836233387
+      ]
+    ]
+  },
+  "nested_et_bal+prior_tuning": {
+    "macro_f1": 0.1939,
+    "accuracy": 0.7505,
+    "per_class_recall": {
+      "hungry": 0.8901,
+      "discomfort": 0.1111,
+      "tired": 0.0,
+      "belly_pain": 0.0,
+      "burping": 0.0
+    },
+    "confusion": [
+      [
+        340,
+        23,
+        9,
+        3,
+        7
+      ],
+      [
+        22,
+        3,
+        1,
+        1,
+        0
+      ],
+      [
+        22,
+        2,
+        0,
+        0,
+        0
+      ],
+      [
+        14,
+        1,
+        1,
+        0,
+        0
+      ],
+      [
+        7,
+        1,
+        0,
+        0,
+        0
+      ]
+    ],
+    "fold_weights": [
+      [
+        0.20189651799465538,
+        0.6065306597126334,
+        1.0,
+        0.11080315836233387,
+        0.11080315836233387
+      ],
+      [
+        0.20189651799465538,
+        1.349858807576003,
+        0.11080315836233387,
+        0.6065306597126334,
+        0.11080315836233387
+      ],
+      [
+        0.27253179303401254,
+        1.4918246976412701,
+        0.9048374180359595,
+        0.11080315836233387,
+        2.718281828459045
+      ],
+      [
+        0.40656965974059905,
+        1.0,
+        1.822118800390509,
+        3.320116922736548,
+        4.4816890703380645
+      ],
+      [
+        0.20189651799465538,
+        1.0,
+        0.9048374180359595,
+        0.11080315836233387,
+        0.11080315836233387
+      ]
+    ]
+  },
+  "nested_svc_bal+prior_tuning": {
+    "macro_f1": 0.2069,
+    "accuracy": 0.7112,
+    "per_class_recall": {
+      "hungry": 0.8351,
+      "discomfort": 0.1852,
+      "tired": 0.0417,
+      "belly_pain": 0.0,
+      "burping": 0.0
+    },
+    "confusion": [
+      [
+        319,
+        29,
+        19,
+        10,
+        5
+      ],
+      [
+        19,
+        5,
+        2,
+        1,
+        0
+      ],
+      [
+        18,
+        2,
+        1,
+        3,
+        0
+      ],
+      [
+        14,
+        2,
+        0,
+        0,
+        0
+      ],
+      [
+        6,
+        2,
+        0,
+        0,
+        0
+      ]
+    ],
+    "fold_weights": [
+      [
+        0.1224564282529819,
+        1.0,
+        0.9048374180359595,
+        1.1051709180756477,
+        1.0
+      ],
+      [
+        0.1353352832366127,
+        0.8187307530779817,
+        1.0,
+        2.225540928492467,
+        0.6065306597126334
+      ],
+      [
+        0.1224564282529819,
+        1.349858807576003,
+        1.6487212707001282,
+        0.11080315836233387,
+        4.0551999668446745
+      ],
+      [
+        0.11080315836233387,
+        1.0,
+        0.6703200460356392,
+        0.4965853037914094,
+        0.11080315836233387
+      ],
+      [
+        0.1224564282529819,
+        1.1051709180756477,
+        0.9048374180359595,
+        0.7408182206817179,
+        3.6692966676192436
+      ]
+    ]
+  },
+  "logreg_C10_bal_repeated_seeds_macro_f1": {
+    "seeds": [
+      42,
+      7,
+      123,
+      2024,
+      555
+    ],
+    "macro_f1": [
+      0.2276,
+      0.2172,
+      0.2206,
+      0.2127,
+      0.1992
+    ],
+    "mean": 0.2155,
+    "std": 0.0095
+  },
+  "ens5_repeated_seeds_macro_f1": {
+    "seeds": [
+      42,
+      7,
+      123,
+      2024,
+      555
+    ],
+    "macro_f1": [
+      0.2313,
+      0.2222,
+      0.2288,
+      0.2088,
+      0.1936
+    ],
+    "mean": 0.2169,
+    "std": 0.014
+  },
+  "nested380_model_selection": {
+    "macro_f1": 0.218,
+    "accuracy": 0.733,
+    "per_class_recall": {
+      "hungry": 0.8639,
+      "discomfort": 0.0741,
+      "tired": 0.0833,
+      "belly_pain": 0.0625,
+      "burping": 0.0
+    },
+    "confusion": [
+      [
+        330,
+        23,
+        17,
+        6,
+        6
+      ],
+      [
+        23,
+        2,
+        1,
+        1,
+        0
+      ],
+      [
+        18,
+        2,
+        2,
+        2,
+        0
+      ],
+      [
+        14,
+        0,
+        1,
+        1,
+        0
+      ],
+      [
+        5,
+        2,
+        1,
+        0,
+        0
+      ]
+    ],
+    "chosen_per_fold": [
+      "logreg_C10_bal",
+      "mlp_bal",
+      "logreg_C10_bal+logreg_C30_bal+mlp_bal",
+      "logreg_C10_bal",
+      "logreg_C10_bal+logreg_C30_bal+mlp_bal"
+    ]
+  },
+  "nested380_model_selection+prior_tuning": {
+    "macro_f1": 0.2047,
+    "accuracy": 0.7593,
+    "per_class_recall": {
+      "hungry": 0.9005,
+      "discomfort": 0.037,
+      "tired": 0.0833,
+      "belly_pain": 0.0,
+      "burping": 0.0
+    },
+    "confusion": [
+      [
+        344,
+        15,
+        10,
+        7,
+        6
+      ],
+      [
+        22,
+        1,
+        1,
+        2,
+        1
+      ],
+      [
+        18,
+        2,
+        2,
+        2,
+        0
+      ],
+      [
+        16,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        7,
+        1,
+        0,
+        0,
+        0
+      ]
+    ],
+    "chosen_per_fold": [
+      "logreg_C10_bal",
+      "mlp_bal",
+      "logreg_C10_bal+logreg_C30_bal+mlp_bal",
+      "logreg_C10_bal",
+      "logreg_C10_bal+logreg_C30_bal+mlp_bal"
+    ],
+    "fold_weights": [
+      [
+        1.1051709180756477,
+        2.225540928492467,
+        0.301194211912202,
+        5.473947391727201,
+        1.4918246976412701
+      ],
+      [
+        0.8187307530779817,
+        0.8187307530779817,
+        2.718281828459045,
+        0.1353352832366127,
+        0.11080315836233387
+      ],
+      [
+        2.013752707470477,
+        0.6065306597126334,
+        6.685894442279272,
+        1.0,
+        0.11080315836233387
+      ],
+      [
+        7.38905609893065,
+        0.11080315836233387,
+        0.11080315836233387,
+        4.0551999668446745,
+        1.0
+      ],
+      [
+        3.320116922736548,
+        1.0,
+        1.0,
+        1.0,
+        6.685894442279272
+      ]
+    ]
+  },
+  "logreg_C10_bal_380_repeated_seeds_macro_f1": {
+    "seeds": [
+      42,
+      7,
+      123,
+      2024,
+      555
+    ],
+    "macro_f1": [
+      0.2456,
+      0.2004,
+      0.2437,
+      0.2107,
+      0.2024
+    ],
+    "mean": 0.2206,
+    "std": 0.02
+  }
+}

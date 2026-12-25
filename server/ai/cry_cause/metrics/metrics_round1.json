@@ -1,0 +1,227 @@
+{
+  "dataset": "Donate a Cry cleaned (gveres/donateacry-corpus), ODbL/DbCL",
+  "counts": {
+    "hungry": 382,
+    "discomfort": 27,
+    "tired": 24,
+    "belly_pain": 16,
+    "burping": 8
+  },
+  "groups": 221,
+  "protocol": "5-fold StratifiedGroupKFold by app-instance UUID, augmentation train-fold only, class-weighted",
+  "split_proof": [
+    {
+      "fold": 0,
+      "train": 366,
+      "test": 91,
+      "group_overlap": 0,
+      "test_counts": {
+        "hungry": 77,
+        "discomfort": 6,
+        "tired": 5,
+        "belly_pain": 2,
+        "burping": 1
+      }
+    },
+    {
+      "fold": 1,
+      "train": 366,
+      "test": 91,
+      "group_overlap": 0,
+      "test_counts": {
+        "hungry": 76,
+        "discomfort": 5,
+        "tired": 5,
+        "belly_pain": 3,
+        "burping": 2
+      }
+    },
+    {
+      "fold": 2,
+      "train": 366,
+      "test": 91,
+      "group_overlap": 0,
+      "test_counts": {
+        "hungry": 77,
+        "discomfort": 6,
+        "tired": 5,
+        "belly_pain": 1,
+        "burping": 2
+      }
+    },
+    {
+      "fold": 3,
+      "train": 363,
+      "test": 94,
+      "group_overlap": 0,
+      "test_counts": {
+        "hungry": 76,
+        "discomfort": 5,
+        "tired": 4,
+        "belly_pain": 8,
+        "burping": 1
+      }
+    },
+    {
+      "fold": 4,
+      "train": 367,
+      "test": 90,
+      "group_overlap": 0,
+      "test_counts": {
+        "hungry": 76,
+        "discomfort": 5,
+        "tired": 5,
+        "belly_pain": 2,
+        "burping": 2
+      }
+    }
+  ],
+  "results": {
+    "rf": {
+      "macro_f1": 0.18212157330154946,
+      "accuracy": 0.8358862144420132,
+      "per_class_recall": {
+        "hungry": 1.0,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          382,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          27,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          24,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          16,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          8,
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "ann": {
+      "macro_f1": 0.20586023428934155,
+      "accuracy": 0.737417943107221,
+      "per_class_recall": {
+        "hungry": 0.8717277486910995,
+        "discomfort": 0.07407407407407407,
+        "tired": 0.08333333333333333,
+        "belly_pain": 0.0,
+        "burping": 0.0
+      },
+      "confusion": [
+        [
+          333,
+          18,
+          14,
+          8,
+          9
+        ],
+        [
+          24,
+          2,
+          0,
+          1,
+          0
+        ],
+        [
+          18,
+          3,
+          2,
+          1,
+          0
+        ],
+        [
+          11,
+          2,
+          2,
+          0,
+          1
+        ],
+        [
+          7,
+          0,
+          1,
+          0,
+          0
+        ]
+      ]
+    },
+    "cnn": {
+      "macro_f1": 0.16492437520285622,
+      "accuracy": 0.5951859956236324,
+      "per_class_recall": {
+        "hungry": 0.7068062827225131,
+        "discomfort": 0.0,
+        "tired": 0.0,
+        "belly_pain": 0.0625,
+        "burping": 0.125
+      },
+      "confusion": [
+        [
+          270,
+          16,
+          8,
+          30,
+          58
+        ],
+        [
+          21,
+          0,
+          0,
+          1,
+          5
+        ],
+        [
+          20,
+          0,
+          0,
+          3,
+          1
+        ],
+        [
+          12,
+          0,
+          1,
+          1,
+          2
+        ],
+        [
+          6,
+          0,
+          0,
+          1,
+          1
+        ]
+      ]
+    }
+  },
+  "best": "ann",
+  "majority_baseline_macro_f1": 0.18212157330154946
+}
