@@ -30,3 +30,6 @@ server/data/
 data/donateacry_corpus/
 data/donateacry_features/
 data/esc50/
+
+# Local pickle artifact; the served weights are classical_weights.json.
+server/ai/cry_cause/classical_model.pkl

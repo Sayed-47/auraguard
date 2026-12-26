@@ -3,3 +3,8 @@ uvicorn[standard]>=0.30,<1
 pyserial>=3.5,<4
 pillow>=10,<13
 python-multipart>=0.0.9,<1
+# Classical cry-cause endpoint (POST /api/cry-cause). The pickle was saved
+# with scikit-learn 1.10.0; keep the served version in that series.
+numpy>=1.26,<3
+scipy>=1.11,<2
+scikit-learn>=1.10,<1.11

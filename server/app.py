@@ -22,7 +22,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
-from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict
@@ -94,6 +94,10 @@ PROJECT_FILES = (
     "server/ai/rag.py",
     "server/ai/simulate.py",
     "server/ai/weights/cry.json",
+    "server/ai/cry_cause/serve.py",
+    "server/ai/cry_cause/improve_classical.py",
+    "server/ai/cry_cause/classical_weights.json",
+    "server/ai/cry_cause/README.md",
     "server/ai/weights/motion.json",
     "server/vision/__init__.py",
     "server/vision/analyze.py",
@@ -341,6 +345,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         care = getattr(app.state, "care", None)
         app.state.assistant = GroundedAssistant(router=care.router if care is not None else None)
+        # Warm the classical cry-cause model once, off the boot path, so the
+        # first prediction does not pay sklearn/scipy import + unpickle.
+        try:
+            from .ai.cry_cause.serve import warmup as cry_cause_warmup
+        except ImportError:
+            from ai.cry_cause.serve import warmup as cry_cause_warmup
+        app.state.cry_cause_warmup = asyncio.create_task(asyncio.to_thread(cry_cause_warmup))
         if settings.camera:
             # Imported only when a camera is requested: the vision pipeline needs the
             # optional numpy/OpenCV packages (server/requirements-vision.txt).
@@ -498,6 +509,38 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             websocket.app.state.ws_clients -= 1
             with suppress(Exception):
                 await websocket.close()
+
+    @app.get("/api/cry-cause")
+    async def cry_cause_info():
+        try:
+            from .ai.cry_cause.serve import status as cry_cause_status
+        except ImportError:
+            from ai.cry_cause.serve import status as cry_cause_status
+        return cry_cause_status()
+
+    @app.post("/api/cry-cause")
+    async def cry_cause_predict(request: Request, file: UploadFile = File(...)):
+        """Classical cry-cause prediction from an uploaded WAV (non-diagnostic)."""
+        try:
+            from .care.access import enforce_rate_limit
+        except ImportError:
+            from care.access import enforce_rate_limit
+        enforce_rate_limit(request, "cry-cause")
+        data = await file.read(10 * 1024 * 1024 + 1)
+        if len(data) > 10 * 1024 * 1024:
+            raise HTTPException(413, "Audio file too large; send a WAV under 10 MB.")
+        if not data:
+            raise HTTPException(422, "Empty upload; send a WAV file in the 'file' field.")
+        try:
+            from .ai.cry_cause.serve import predict_wav_bytes
+        except ImportError:
+            from ai.cry_cause.serve import predict_wav_bytes
+        try:
+            return await asyncio.to_thread(predict_wav_bytes, data)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(503, "Cry-cause model unavailable; see GET /api/cry-cause.") from exc
 
     @app.get("/healthz")
     async def health():

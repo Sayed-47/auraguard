@@ -1,6 +1,7 @@
-# AuraGuard A6 cry-cause voice model — submission freeze
+# AuraGuard A6 cry-cause voice model
 
-Frozen 2026-12-25 (Asia/Dhaka) for the ~2026-12-26 08:30 +06 deadline.
+Trained offline 2026-12-25 (Asia/Dhaka). The classical model is served by
+the AuraGuard server; the CLAP model is experimental and not served.
 **Non-diagnostic caregiver support only. Not a medical device; do not use to
 diagnose or to decide whether a baby needs care.**
 
@@ -24,7 +25,7 @@ splits used in much published work; numbers are not directly comparable.
 |---|---|---|---|
 | Majority (always "hungry") | 0.1821 | 0.8359 | Zero minority recall — accuracy alone is meaningless here (hungry = 83.6%) |
 | Classical 489-d features + balanced LogReg (`classical_model.pkl`, runnable below) | 0.2276 seed42; repeated-5-seed mean 0.207–0.221 by config | 0.7659 seed42 | The shipped runnable artifact |
-| **CLAP ONNX int8 512f + LDA (best single embedding)** | **0.2184 repeated-5-seed** (0.2191 seed42) | **0.7965** (0.7943 seed42) | `clap_audio_quantized.onnx` (33 MB) + `emb_clap_onnx_int8_512f.npz` included; see below |
+| **CLAP ONNX int8 512f + LDA (best single embedding)** | **0.2184 repeated-5-seed** (0.2191 seed42) | **0.7965** (0.7943 seed42) | `clap_audio_quantized.onnx` (33 MB) + embeddings in the offline freeze only, not in this repo; see below |
 | Ensemble classical + PANNs CNN14, 0.5/0.5 (`best_model_v2.pkl`) | 0.2150 repeated-5-seed; 0.2379 seed42 | 0.7799 repeated; 0.8053 seed42 | Needs `cnn14.onnx` (309 MB, excluded — see below) |
 | OOF-tuned 3-way blend classical+PANNs+CNN | 0.268 seed42 | 0.838 | **Optimistic** — weights tuned on OOF; nested selection gave 0.2005. Do not headline. |
 | Round-1 MFCC ANN (`best_model.pkl`) | 0.2059 | 0.7374 | Baseline |
@@ -36,6 +37,19 @@ reaches only 75.5% accuracy. Any 95% claim on this corpus would require
 leakage, test-set tuning, or a different/easier task. Minority-class recall
 is near zero for belly_pain and burping in every model; per-class numbers
 are in REPORT.md / REPORT_round2_emb.md and `metrics/`.
+
+## Served endpoint (classical model)
+
+`POST /api/cry-cause` (multipart form, WAV in the `file` field, max 10 MB /
+60 s) returns `{label, probs, macro_f1, disclaimer, warnings, latency_ms}`.
+`GET /api/cry-cause` returns readiness, classes and the metrics above.
+The model (`classical_weights.json`, in this directory; exported exactly
+from the trained `classical_model.pkl`, probability-identical) is loaded once as a
+lazy singleton warmed at app startup (`serve.py`), so requests do not pay
+import/unpickle cost. numpy/scipy/scikit-learn are pinned in
+`server/requirements.txt` (pickle saved with scikit-learn 1.10.0).
+The CLAP round-4 model (~0.242) is **not served**: its weights/ONNX are in
+the offline submission freeze only, not in this repo.
 
 ## How to run (classical predictor — the runnable path)
 

@@ -204,7 +204,7 @@ to it and `mode: "auto"` uses the model when one is configured.
 
 ## What is not built
 
-- A cry-cause classifier trained on a real cry corpus (the plan's Model A). Roadmap A6 names the Donate a Cry corpus and the public baselines to try next. No model is trained, and care does not read a cry-cause label.
+- Clinical validation of the cry-cause classifier, and any use of its label by care. A classical model is trained on Donate a Cry and served at `POST /api/cry-cause` (grouped OOF Macro-F1 0.2276, non-diagnostic; Roadmap A6), but care does not read a cry-cause label and it must not set the risk tier.
 - Models trained on the real recordings. `data/recordings/` is used only to test the simulator-trained models and to drive simulation mode.
 - PostgreSQL and pgvector; storage is SQLite and retrieval is lexical.
 - Push, SMS, Telegram, or WhatsApp. `server/care/notify.py` is off unless

@@ -58,34 +58,37 @@ every weight is in `server/ai/weights/*.json` and `firmware/esp32_baby_unit_ai/a
 - **Decision:** `p(cry) ≥ 0.65`, sustained with the v5 loud/quiet timing
   rules, before `CRY` is sent (once per second, as before).
 
-### Planned Stage 2: Cry-cause classification (Roadmap A6 — not yet implemented)
+### Stage 2: Cry-cause classification (Roadmap A6 — classical model served)
 
 Stage 1 stays the binary cry-versus-noise gate: the AI sketch's 2 kHz softmax,
 or the flashed v2 sketch's microphone threshold. Stage 2 is a separate
-five-class classifier (hungry, discomfort, tired, belly pain, burping) planned
-for the Python server on 16 kHz audio from a room microphone or a future I2S
-microphone. It would offer a non-diagnostic note to `server/care/` and would
-not set the risk tier.
+five-class classifier (hungry, discomfort, tired, belly pain, burping) on the
+Python server: `POST /api/cry-cause` accepts an uploaded WAV (resampled to
+8 kHz) and returns label + probabilities with a non-diagnostic disclaimer. It
+does not set the risk tier and `server/care/` does not read its label.
 
-No weights, training run, or metric exist. The selected Donate a Cry corpus
-(ODbL 1.0 / DbCL 1.0), the Ozcan and Gungor (2025) MFCC plus ANN baseline, the
-Log-Mel CNN notebook, and a planned Random Forest on 20 MFCCs plus ZCR and RMS
-(Hammoud et al., 2024) are written in [Roadmap A6](ROADMAP.md) and
-[`server/ai/cry_cause/README.md`](../server/ai/cry_cause/README.md). The planned
-split is `StratifiedGroupKFold` on the filename's app-instance UUID. It is not
-built.
+The served model is classical: 489-d MFCC/log-mel/spectral features +
+StandardScaler + balanced LogisticRegression (`classical_weights.json`, exported exactly from the trained pickle and loaded
+once as a lazy singleton warmed at startup). Trained offline on the Donate a
+Cry corpus (457 clips, ODbL 1.0 / DbCL 1.0; no audio in this repo) with
+5-fold `StratifiedGroupKFold` on the filename's app-instance UUID. Grouped
+OOF seed 42: Macro-F1 0.2276, accuracy 0.7659; majority baseline Macro-F1
+0.1821, accuracy 0.8359 — accuracy alone is meaningless here. A CLAP
+embedding model reached Macro-F1 ~0.242 offline; it is experimental and
+not served. Full numbers and limits: [Roadmap A6](ROADMAP.md) and
+[`server/ai/cry_cause/README.md`](../server/ai/cry_cause/README.md).
 
 Sudhathai Sirithepmontree, Nattasit Katchamat, and Sasitara Nuampa (2026),
 "The application of machine learning for infant cries classification and
 pathological cries detection: A systematic review", *Science Progress* 109(1)
 ([PMC12804663](https://pmc.ncbi.nlm.nih.gov/articles/PMC12804663/)), state the
 graded cry hypothesis: a cry may lie on a continuum of distress rather than a
-discrete cause. That is why a future cause label would be non-diagnostic
-caregiver support. The review asks later work to combine cry audio with
+discrete cause. That is why the cause label is non-diagnostic
+caregiver support only. The review asks later work to combine cry audio with
 physiological signals and to test it in real rooms. It does not evaluate an
 IMU or a BLE link. AuraGuard's alarm already combines the binary cry flag
 with IMU motion and BLE proximity. That alarm path is separate from this
-planned cause classifier.
+cause classifier.
 
 A later Stage 1 retrain may use ESC-50 domestic non-cry clips as negatives.
 That set is not downloaded, and the shipped cry-versus-noise model is still
